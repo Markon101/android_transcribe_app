@@ -381,7 +381,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     // Called from Rust when the benchmark run finishes.
-    public void onBenchmarkResult(float audioSecs, float computeSecs, String error) {
+    public void onBenchmarkResult(float audioSecs, float computeSecs, String error, String report) {
         runOnUiThread(() -> {
             benchRunning = false;
             benchButton.setEnabled(true);
@@ -394,6 +394,7 @@ public class MainActivity extends AppCompatActivity {
                         String.format(java.util.Locale.getDefault(), "%.1f", computeSecs),
                         String.format(java.util.Locale.getDefault(), "%.1f",
                                 computeSecs > 0 ? audioSecs / computeSecs : 0)));
+                benchResultText.append("\n" + report);
             }
         });
     }

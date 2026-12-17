@@ -361,12 +361,14 @@ impl Drop for InteractiveTurn {
 
 /// Transcribes for someone waiting on the result (voice input, a shared
 /// file, the benchmark): takes precedence over live subtitles.
-pub fn transcribe_shared(engine: &Arc<Mutex<Engine>>, samples: Vec<f32>) -> Result<String, String> {
+pub fn benchmark(engine: &Arc<Mutex<Engine>>, samples: Vec<f32>) -> Result<String, String> {
     let _turn = InteractiveTurn::begin();
-    transcribe_guarded(engine, samples, None)
+    let mut report = String::new();
+    transcribe_guarded(engine, samples, None, Some(&mut report))?;
+    Ok(report)
 }
 
-/// [`transcribe_shared`] for a recording or file: long quiet stretches
+/// For a recording or file: long quiet stretches
 /// before and after the speech are left out (see
 /// [`crate::endpoint::speech_range`]).
 pub fn transcribe_speech(engine: &Arc<Mutex<Engine>>, samples: Vec<f32>) -> Result<String, String> {
@@ -404,7 +406,7 @@ fn transcribe_range(
         samples
     };
     let _turn = InteractiveTurn::begin();
-    transcribe_guarded(engine, samples, offset)
+    transcribe_guarded(engine, samples, offset, None)
 }
 
 /// Transcribes live subtitles: waits while voice input needs the engine.
@@ -419,7 +421,7 @@ pub fn transcribe_background(
             pending = cvar.wait(pending).unwrap();
         }
     }
-    transcribe_guarded(engine, samples, None)
+    transcribe_guarded(engine, samples, None, None)
 }
 
 /// Runs a transcription on the shared engine. Two layers of hardening keep a
@@ -428,7 +430,12 @@ pub fn transcribe_background(
 /// coming): a panic anywhere in the engine stack is caught and surfaced as a
 /// normal error, and a lock poisoned by an earlier panic is recovered instead
 /// of propagating the poison forever.
-fn transcribe_guarded(engine: &Arc<Mutex<Engine>>, samples: Vec<f32>, offset: Option<f64>) -> Result<String, String> {
+fn transcribe_guarded(
+    engine: &Arc<Mutex<Engine>>,
+    samples: Vec<f32>,
+    offset: Option<f64>,
+    benchmark: Option<&mut String>,
+) -> Result<String, String> {
     let audio_secs = samples.len() as f64 / 16_000.0;
     let started = std::time::Instant::now();
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -436,7 +443,20 @@ fn transcribe_guarded(engine: &Arc<Mutex<Engine>>, samples: Vec<f32>, offset: Op
         if let (Engine::Moss(s), Some(offset)) = (&mut *guard, offset) {
             return s.run(&samples, offset);
         }
-        guard.transcribe(samples)
+        let text = guard.transcribe(samples)?;
+        // Capture placement before unlocking so a concurrent subtitle cannot
+        // overwrite this clip's counters. bench.wav fits in a single run.
+        if let Some(report) = benchmark {
+            *report = match &*guard {
+                Engine::Upstream(_) => "transcribe.cpp".to_string(),
+                Engine::Moss(s) => {
+                    let [graphs, htp, cpu] = s.counts;
+                    let backend = if htp > 0 { "HTP + CPU" } else { "CPU" };
+                    format!("MOSS {backend} · {graphs} graphs\n{htp} HTP ops · {cpu} CPU nodes")
+                }
+            };
+        }
+        Ok(text)
     }))
     .unwrap_or_else(|_| {
         log::error!("transcription panicked; reporting as error");

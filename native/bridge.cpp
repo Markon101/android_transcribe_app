@@ -4,6 +4,7 @@
 #include "transcript_parser.hpp"
 #include <android/log.h>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <cstdio>
 #include <memory>
@@ -48,9 +49,10 @@ extern "C" void astra_close(Session *s) noexcept { delete s; }
 
 // offset < 0 requests plain text (IME, recognizer, subtitles). Files
 // preserve the recording timeline and expose chunk-local speaker IDs.
-extern "C" const char *astra_run(Session *s, const float *pcm, int n, double offset) noexcept {
+extern "C" const char *astra_run_v2(Session *s, const float *pcm, int n, double offset,
+                                    uint64_t *counts) noexcept {
     try {
-        if (!s || !pcm || n <= 0 || n > 60 * 16000) return nullptr;
+        if (!counts || !s || !pcm || n <= 0 || n > 60 * 16000) return nullptr;
         if (!ASTRA_HTP) ggml_backend_cpu_set_n_threads(mt::backend(), s->threads);
         mt::GraphTiming timing(true);
         using Buffer = std::unique_ptr<char, decltype(&moss_transcribe_capi_free_string)>;
@@ -60,6 +62,9 @@ extern "C" const char *astra_run(Session *s, const float *pcm, int n, double off
         __android_log_print(ANDROID_LOG_INFO, "AstraVoice",
                             "MOSS graphs=%zu htp_ops=%zu cpu_nodes=%zu",
                             timing.graphs, timing.htp_ops, timing.cpu_ops);
+        counts[0] = timing.graphs;
+        counts[1] = timing.htp_ops;
+        counts[2] = timing.cpu_ops;
         s->result.clear();
         for (auto &seg : mt::parse_transcript(raw.get())) {
             if (!std::isfinite(seg.start) || !std::isfinite(seg.end) || seg.end < seg.start)

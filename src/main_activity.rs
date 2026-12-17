@@ -11,13 +11,19 @@ fn deliver_benchmark_result(
     audio_secs: f32,
     compute_secs: f32,
     error: &str,
+    report: &str,
 ) {
-    if let Ok(jerr) = env.new_string(error) {
+    if let (Ok(jerr), Ok(info)) = (env.new_string(error), env.new_string(report)) {
         let _ = env.call_method(
             activity,
             "onBenchmarkResult",
-            "(FFLjava/lang/String;)V",
-            &[audio_secs.into(), compute_secs.into(), (&jerr).into()],
+            "(FFLjava/lang/String;Ljava/lang/String;)V",
+            &[
+                audio_secs.into(),
+                compute_secs.into(),
+                (&jerr).into(),
+                (&info).into(),
+            ],
         );
     }
 }
@@ -56,7 +62,11 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_MainActivity_benchmarkN
 ) {
     let len = length as usize;
     let mut buffer = vec![0.0f32; len];
-    if len == 0 || env.get_float_array_region(&samples, 0, &mut buffer).is_err() {
+    if len == 0
+        || env
+            .get_float_array_region(&samples, 0, &mut buffer)
+            .is_err()
+    {
         return;
     }
 
@@ -77,7 +87,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_MainActivity_benchmarkN
         let audio_secs = buffer.len() as f32 / 16_000.0;
 
         if let Err(e) = engine::ensure_loaded_from_thread(&vm, &activity_ref) {
-            deliver_benchmark_result(&mut env, &activity_ref.as_obj(), audio_secs, 0.0, &e);
+            deliver_benchmark_result(&mut env, &activity_ref.as_obj(), audio_secs, 0.0, &e, "");
             return;
         }
         let engine_arc = match engine::get_engine() {
@@ -89,33 +99,29 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_MainActivity_benchmarkN
                     audio_secs,
                     0.0,
                     "model not loaded",
+                    "",
                 );
                 return;
             }
         };
 
         let started = std::time::Instant::now();
-        let result = engine::transcribe_shared(&engine_arc, buffer);
+        let result = engine::benchmark(&engine_arc, buffer);
         let compute_secs = started.elapsed().as_secs_f32();
 
         match result {
-            Ok(text) => {
-                log::info!(
-                    "benchmark: {:.1}s audio in {:.2}s -> {:?}",
-                    audio_secs,
-                    compute_secs,
-                    text
-                );
+            Ok(report) => {
                 deliver_benchmark_result(
                     &mut env,
                     &activity_ref.as_obj(),
                     audio_secs,
                     compute_secs,
                     "",
+                    &report,
                 );
             }
             Err(e) => {
-                deliver_benchmark_result(&mut env, &activity_ref.as_obj(), audio_secs, 0.0, &e);
+                deliver_benchmark_result(&mut env, &activity_ref.as_obj(), audio_secs, 0.0, &e, "");
             }
         }
     });

@@ -52,6 +52,7 @@ parser.add_argument("model", type=Path)
 parser.add_argument("backend", choices=("cpu", "htp"))
 parser.add_argument("--second", type=Path, help="append another WAV after 500 ms")
 parser.add_argument("--upstream", type=Path, help="switch to a transcribe.cpp model and back")
+parser.add_argument("--ui", action="store_true", help="also check the benchmark JNI callback")
 parser.add_argument("--long", action="store_true")
 args = parser.parse_args()
 if not args.model.is_file():
@@ -76,6 +77,9 @@ env = {k: v for k, v in os.environ.items()
 libs = str(args.apk.resolve()) + "!/lib/arm64-v8a"
 env.update(TEST_FILES=str(d), CLASSPATH=str(d / "classes.dex"), LD_LIBRARY_PATH=libs,
            MTD_TIMING="1")
+env.pop("TEST_UI", None)
+if args.ui:
+    env["TEST_UI"] = "1"
 if args.backend == "htp":
     with zipfile.ZipFile(args.apk) as apk:
         (d / "libggml-htp-v79.so").write_bytes(apk.read("assets/v79.bin"))
@@ -110,7 +114,7 @@ log = (d / "art.log").read_text(errors="replace")
 ops = list(map(int, re.findall(r"htp_ops=(\d+)", log)))
 ms = list(map(float, re.findall(r"infer_ms=([\d.]+)", log)))
 if (worker.returncode or "PASS" not in log or len(ms) != (4 if args.upstream else 2)
-        or len(ops) != (3 if args.upstream else 2)
+        or len(ops) != (3 if args.upstream else 2) + int(args.ui)
         or any((n > 0) != (args.backend == "htp") for n in ops)):
     raise SystemExit("Failed JNI or placement control. Inspect art.log")
 segments = re.findall(r"^\[\d+\.\d+–.*$", log, re.M)

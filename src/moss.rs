@@ -25,7 +25,7 @@ pub fn recognizes(path: &Path) -> Result<bool, String> {
 }
 
 type Open = unsafe extern "C" fn(*const c_char, i32) -> *mut c_void;
-type Run = unsafe extern "C" fn(*mut c_void, *const f32, i32, f64) -> *const c_char;
+type Run = unsafe extern "C" fn(*mut c_void, *const f32, i32, f64, *mut u64) -> *const c_char;
 type Close = unsafe extern "C" fn(*mut c_void);
 
 struct Api {
@@ -43,7 +43,7 @@ impl Api {
             let library = Library::new(name)?;
             Ok(Self {
                 open: *library.get(b"astra_open")?,
-                run: *library.get(b"astra_run")?,
+                run: *library.get(b"astra_run_v2")?,
                 close: *library.get(b"astra_close")?,
                 _library: library,
             })
@@ -61,6 +61,7 @@ pub struct Session {
     htp: bool,
     path: CString,
     threads: i32,
+    pub counts: [u64; 3],
 }
 
 // SAFETY: opaque contexts may move between threads. The lock also covers
@@ -98,6 +99,7 @@ impl Session {
             htp,
             path,
             threads,
+            counts: [0; 3],
         })
     }
 
@@ -111,8 +113,14 @@ impl Session {
 
     pub fn run(&mut self, samples: &[f32], offset: f64) -> Result<String, String> {
         let guard = LOCK.lock().unwrap_or_else(|p| p.into_inner());
-        let execute = |s: &Session| unsafe {
-            (s.api.run)(s.handle, samples.as_ptr(), samples.len() as i32, offset)
+        let execute = |s: &mut Session| unsafe {
+            (s.api.run)(
+                s.handle,
+                samples.as_ptr(),
+                samples.len() as i32,
+                offset,
+                s.counts.as_mut_ptr(),
+            )
         };
         let mut text = execute(self);
         if text.is_null() && self.htp {

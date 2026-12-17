@@ -69,6 +69,29 @@ public class TranscribeFileActivity {
                 first = a.result;
             }
         }
+        if (System.getenv("TEST_UI") != null) new MainActivity().check(samples);
         System.out.println("PASS");
+    }
+}
+
+// Exercise the exact Java callback descriptor used by the benchmark screen.
+class MainActivity extends TranscribeFileActivity {
+    static native void benchmarkNative(MainActivity a, float[] samples, int length);
+    final CountDownLatch done = new CountDownLatch(1);
+    String placement;
+
+    public void onBenchmarkResult(float audio, float compute, String error, String report) {
+        System.out.println("benchmark_ms=" + compute * 1000 + " " + error + " " + report);
+        if (error.isEmpty() && compute > 0) placement = report;
+        done.countDown();
+    }
+
+    void check(float[] samples) throws Exception {
+        benchmarkNative(this, samples, samples.length);
+        if (!done.await(120, TimeUnit.SECONDS) || placement == null)
+            throw new AssertionError("missing benchmark callback");
+        boolean htp = System.getenv("ASTRA_DSP_READY") != null;
+        if (!placement.startsWith(htp ? "MOSS HTP + CPU" : "MOSS CPU"))
+            throw new AssertionError("wrong benchmark backend");
     }
 }
