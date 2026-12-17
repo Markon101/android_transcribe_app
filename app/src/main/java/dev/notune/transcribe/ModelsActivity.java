@@ -133,6 +133,17 @@ public class ModelsActivity extends AppCompatActivity {
 
         setupLanguageSpinner();
         setupThreadsSpinner();
+        if (App.dspReady) {
+            com.google.android.material.materialswitch.MaterialSwitch htp =
+                    findViewById(R.id.switch_htp);
+            htp.setVisibility(View.VISIBLE);
+            htp.setChecked(readConfig("moss_cpu_only").isEmpty());
+            htp.setOnCheckedChangeListener((btn, enabled) -> {
+                writeConfig("moss_cpu_only", enabled ? "" : "1");
+                setStatus(getString(R.string.models_loading));
+                reloadModelNative(this);
+            });
+        }
 
         com.google.android.material.materialswitch.MaterialSwitch translateSwitch =
                 findViewById(R.id.switch_translate);
@@ -342,6 +353,13 @@ public class ModelsActivity extends AppCompatActivity {
         if (!ModelStore.hasBuiltinModel(this)) {
             links.add(new ModelLink(ModelStore.RECOMMENDED_NAME, R.string.model_desc_recommended,
                     ModelStore.RECOMMENDED_SIZE, ModelStore.RECOMMENDED_URL));
+        }
+        try (InputStream ignored = getAssets().open("MOSS-LICENSES.txt")) {
+            links.add(0, new ModelLink("MOSS Transcribe + Diarize Q4", R.string.model_desc_moss,
+                    "535 MB", "https://huggingface.co/mudler/moss-transcribe.cpp-gguf/resolve/"
+                    + "54e4bbd17da3f84adf1c1bcf7791b9b9266f741e/moss-transcribe-q4_0.gguf"));
+        } catch (IOException ignored) {
+            // Built without the phone plugins.
         }
         links.addAll(Arrays.asList(MODEL_LINKS));
 

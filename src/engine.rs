@@ -59,8 +59,12 @@ pub fn exceeds_one_run(samples: &[f32]) -> bool {
     samples.len() > MAX_RUN_SAMPLES
 }
 
-/// A loaded transcribe.cpp session plus the options applied to every run.
-pub struct Engine {
+pub enum Engine {
+    Upstream(Upstream),
+    Moss(crate::moss::Session),
+}
+
+pub struct Upstream {
     session: transcribe_cpp::Session,
     language: Option<String>,
     task: transcribe_cpp::Task,
@@ -78,9 +82,13 @@ impl Engine {
         language: Option<String>,
         translate: bool,
         threads: i32,
+        cpu_only: bool,
     ) -> Result<Engine, String> {
         if !model_path.is_file() {
             return Err(format!("model file not found: {}", model_path.display()));
+        }
+        if crate::moss::recognizes(model_path)? {
+            return crate::moss::Session::load(model_path, threads, cpu_only).map(Self::Moss);
         }
         let model = transcribe_cpp::Model::load(model_path).map_err(|e| e.to_string())?;
         // Translation is gated on the model's capabilities: models without it
@@ -141,13 +149,27 @@ impl Engine {
             ..Default::default()
         };
         let session = model.session_with(&options).map_err(|e| e.to_string())?;
-        Ok(Engine {
+        Ok(Self::Upstream(Upstream {
             session,
             language,
             task,
             run_ext,
             ready_status,
-        })
+        }))
+    }
+
+    fn ready_status(&self) -> &'static str {
+        match self {
+            Self::Moss(s) => s.status(),
+            Self::Upstream(s) => s.ready_status,
+        }
+    }
+
+    fn run(&mut self, samples: &[f32]) -> Result<String, String> {
+        match self {
+            Self::Moss(s) => s.run(samples, -1.0),
+            Self::Upstream(s) => s.run(samples),
+        }
     }
 
     /// Transcribes 16 kHz mono f32 samples to text. Input longer than
@@ -173,7 +195,9 @@ impl Engine {
         }
         Ok(text)
     }
+}
 
+impl Upstream {
     /// One model run. A rejected language hint is degraded instead of
     /// failing the transcription: `de-DE` retries as `de`, then as no hint
     /// (each model knows a different set of tags — e.g. Parakeet v3 takes
@@ -233,6 +257,7 @@ struct EngineConfig {
     language: Option<String>,
     translate: bool,
     threads: Option<i32>,
+    cpu_only: bool,
 }
 
 impl EngineConfig {
@@ -250,6 +275,7 @@ impl EngineConfig {
             language: read_config(&files_dir.join(MODEL_LANGUAGE_FILE))
                 .filter(|l| !l.eq_ignore_ascii_case("auto")),
             translate: files_dir.join(MODEL_TRANSLATE_FILE).exists(),
+            cpu_only: files_dir.join("moss_cpu_only").exists(),
             threads: read_config(&files_dir.join(MODEL_THREADS_FILE))
                 .and_then(|s| s.parse::<i32>().ok())
                 .filter(|&n| n > 0),
@@ -337,18 +363,35 @@ impl Drop for InteractiveTurn {
 /// file, the benchmark): takes precedence over live subtitles.
 pub fn transcribe_shared(engine: &Arc<Mutex<Engine>>, samples: Vec<f32>) -> Result<String, String> {
     let _turn = InteractiveTurn::begin();
-    transcribe_guarded(engine, samples)
+    transcribe_guarded(engine, samples, None)
 }
 
 /// [`transcribe_shared`] for a recording or file: long quiet stretches
 /// before and after the speech are left out (see
 /// [`crate::endpoint::speech_range`]).
 pub fn transcribe_speech(engine: &Arc<Mutex<Engine>>, samples: Vec<f32>) -> Result<String, String> {
+    transcribe_range(engine, samples, None)
+}
+
+pub fn transcribe_file_piece(
+    engine: &Arc<Mutex<Engine>>,
+    samples: Vec<f32>,
+    start: u64,
+) -> Result<String, String> {
+    transcribe_range(engine, samples, Some(start))
+}
+
+fn transcribe_range(
+    engine: &Arc<Mutex<Engine>>,
+    samples: Vec<f32>,
+    start: Option<u64>,
+) -> Result<String, String> {
     let speech = crate::endpoint::speech_range(&samples);
     if speech.is_empty() {
         log::info!("only digital silence recorded; nothing to transcribe");
         return Ok(String::new());
     }
+    let offset = start.map(|n| (n + speech.start as u64) as f64 / 16_000.0);
     let samples = if speech.len() < samples.len() {
         log::info!(
             "transcribing {:.1}-{:.1}s of {:.1}s (quiet start/end left out)",
@@ -360,7 +403,8 @@ pub fn transcribe_speech(engine: &Arc<Mutex<Engine>>, samples: Vec<f32>) -> Resu
     } else {
         samples
     };
-    transcribe_shared(engine, samples)
+    let _turn = InteractiveTurn::begin();
+    transcribe_guarded(engine, samples, offset)
 }
 
 /// Transcribes live subtitles: waits while voice input needs the engine.
@@ -375,7 +419,7 @@ pub fn transcribe_background(
             pending = cvar.wait(pending).unwrap();
         }
     }
-    transcribe_guarded(engine, samples)
+    transcribe_guarded(engine, samples, None)
 }
 
 /// Runs a transcription on the shared engine. Two layers of hardening keep a
@@ -384,11 +428,14 @@ pub fn transcribe_background(
 /// coming): a panic anywhere in the engine stack is caught and surfaced as a
 /// normal error, and a lock poisoned by an earlier panic is recovered instead
 /// of propagating the poison forever.
-fn transcribe_guarded(engine: &Arc<Mutex<Engine>>, samples: Vec<f32>) -> Result<String, String> {
+fn transcribe_guarded(engine: &Arc<Mutex<Engine>>, samples: Vec<f32>, offset: Option<f64>) -> Result<String, String> {
     let audio_secs = samples.len() as f64 / 16_000.0;
     let started = std::time::Instant::now();
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let mut guard = engine.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let (Engine::Moss(s), Some(offset)) = (&mut *guard, offset) {
+            return s.run(&samples, offset);
+        }
         guard.transcribe(samples)
     }))
     .unwrap_or_else(|_| {
@@ -631,9 +678,9 @@ fn do_load(env: &mut JNIEnv, context: &JObject) -> Result<(), String> {
     if let Some(name) = config.active_model.clone() {
         let path = files_dir.join("models").join(&name);
         notify_status(env, context, &format!("Loading model {}...", name));
-        match Engine::load(&path, language.clone(), translate, threads) {
+        match Engine::load(&path, language.clone(), translate, threads, config.cpu_only) {
             Ok(engine) => {
-                let status = engine.ready_status;
+                let status = engine.ready_status();
                 *GLOBAL_ENGINE.lock().unwrap() = Some(Arc::new(Mutex::new(engine)));
                 *LOADED_CONFIG.lock().unwrap() = Some((files_dir, config));
                 notify_status(env, context, status);
@@ -671,9 +718,9 @@ fn do_load(env: &mut JNIEnv, context: &JObject) -> Result<(), String> {
 
     notify_status(env, context, "Loading model...");
 
-    match Engine::load(&path, language, translate, threads) {
+    match Engine::load(&path, language, translate, threads, config.cpu_only) {
         Ok(engine) => {
-            let status = engine.ready_status;
+            let status = engine.ready_status();
             *GLOBAL_ENGINE.lock().unwrap() = Some(Arc::new(Mutex::new(engine)));
             *LOADED_CONFIG.lock().unwrap() = Some((files_dir, config));
             notify_status(env, context, status);

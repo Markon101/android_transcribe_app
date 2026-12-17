@@ -242,6 +242,13 @@
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:layout_marginBottom="8dp"/>
 
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switch_htp"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:visibility="gone"
+                        android:text="@string/moss_htp"/>
+
                     <Spinner
                         android:id="@+id/spinner_threads"
                         android:layout_width="match_parent"

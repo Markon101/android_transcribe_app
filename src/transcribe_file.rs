@@ -23,6 +23,7 @@ struct FileSession {
     buffer: Vec<f32>,
     text: String,
     failed: bool,
+    consumed: u64,
 }
 
 struct TranscribeFileState {
@@ -73,6 +74,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
             buffer: Vec::new(),
             text: String::new(),
             failed: false,
+            consumed: 0,
         })),
         cancelled: Arc::new(AtomicBool::new(false)),
     };
@@ -140,12 +142,15 @@ fn transcribe_piece(
         session.failed = true;
         return false;
     };
-    match engine::transcribe_speech(&eng, piece) {
+    let start = session.consumed;
+    session.consumed += piece.len() as u64;
+    match engine::transcribe_file_piece(&eng, piece, start) {
+        _ if cancelled.load(Ordering::SeqCst) => false,
         Ok(text) => {
             let text = text.trim();
             if !text.is_empty() {
                 if !session.text.is_empty() {
-                    session.text.push(' ');
+                    session.text.push('\n');
                 }
                 session.text.push_str(text);
             }

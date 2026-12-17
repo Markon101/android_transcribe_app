@@ -5,6 +5,7 @@ pub mod engine;
 pub mod ime;
 pub mod main_activity;
 pub mod models;
+mod moss;
 pub mod recog_service;
 pub mod recognize;
 pub mod subtitle;

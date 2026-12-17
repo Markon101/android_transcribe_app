@@ -8,7 +8,7 @@ import zipfile
 from pathlib import Path
 
 system = {"libc.so", "libdl.so", "liblog.so", "libm.so", "libOpenSLES.so"}
-required = {"libandroid_transcribe_app.so", "libc++_shared.so"}
+required = {"libastra_cpu.so", "libandroid_transcribe_app.so", "libc++_shared.so"}
 
 
 def require(ok, message):
@@ -23,6 +23,11 @@ with zipfile.ZipFile(sys.argv[1]) as apk, tempfile.TemporaryDirectory() as tmp:
     libs = [f for f in files if f.startswith("lib/") and f.endswith(".so")]
     names = {Path(f).name for f in libs}
     require(required <= names and len(names) == len(libs), "Missing or duplicate native libs")
+    htp = "libastra_htp.so" in names
+    require(htp == ("assets/v79.bin" in files), "DSP payload mismatch")
+    require("assets/MOSS-LICENSES.txt" in files, "Missing notices")
+    if htp:
+        system.add("libOpenCL.so")
     for f in libs:
         info = apk.getinfo(f)
         require(f.startswith("lib/arm64-v8a/") and info.compress_type == 0, f)
@@ -39,7 +44,8 @@ with zipfile.ZipFile(sys.argv[1]) as apk, tempfile.TemporaryDirectory() as tmp:
         needed = set(re.findall(r"\(NEEDED\).*?\[(.*?)\]", elf))
         require(needed <= names | system, f"Unresolved {f}: {needed - names - system}")
         symbols = subprocess.check_output(["llvm-nm", "-D", "--defined-only", path], text=True)
-        require(not re.search(r"\bgg(ml|uf)_", symbols), f"Leaked ggml symbols {f}")
+        if not path.name.startswith("libggml"):
+            require(not re.search(r"\bgg(ml|uf)_", symbols), f"Leaked ggml symbols {f}")
         if f.endswith("/libandroid_transcribe_app.so"):
             require("Java_dev_notune_transcribe_TranscribeFileActivity_pushSamples" in symbols,
                     "Missing file JNI entry")
