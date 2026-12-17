@@ -40,3 +40,10 @@ app/src/main/jniLibs/
 # macOS
 .DS_Store
 ._*
+# Private phone configuration, keys and measurements
+/config/local.env
+/scripts/local/
+/runs/
+*.jks
+*.keystore
+*.p12
