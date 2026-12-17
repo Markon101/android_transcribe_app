@@ -1,0 +1,737 @@
+[
+  {
+    "apk": "e4a73c5fa73f1ef6417832394103b5cb56ea22fcb47c04850358be5b436ec949",
+    "model": "571dc83e4dd4567bcf2070151d209454be4f6396d98b590ab92dfb49cddde178",
+    "pcm": "d12e6a6f55df978203709eef1df7f542baa812c3a6837a689992e9eaff6f9788",
+    "audio_s": 22.06,
+    "backend": "htp",
+    "load_ms": [
+      549.441562,
+      0.601094
+    ],
+    "infer_ms": [
+      4710.754217,
+      4704.423956
+    ],
+    "rtf": [
+      0.21354280222121488,
+      0.21325584569356298
+    ],
+    "speed": [
+      4.682901926912398,
+      4.689203227924384
+    ],
+    "htp_ops": [
+      81874,
+      81874
+    ],
+    "peak_sampled_kib": 360152,
+    "groups": [
+      "4:cpuset:/moderate"
+    ],
+    "samples": 114,
+    "output": "c01b22bcf2b1475bba30fffe28767440433a2f06276ee24534c1f16e33c07054",
+    "worker_masks": [
+      [
+        0,
+        1,
+        4,
+        5
+      ]
+    ],
+    "thermal_raw": {
+      "battery": {
+        "first": 34600,
+        "peak": 34600,
+        "last": 34600
+      },
+      "cpu-0-0-0": {
+        "first": 57100,
+        "peak": 72600,
+        "last": 56300
+      },
+      "cpu-1-0-0": {
+        "first": 49800,
+        "peak": 65200,
+        "last": 55200
+      }
+    },
+    "moss_graphs": [
+      290,
+      290
+    ],
+    "moss_cpu_counts": [
+      146,
+      146
+    ],
+    "moss_stage_ms": [
+      {
+        "mel": 107.1,
+        "whisper": 1224.7,
+        "adaptor": 2.7,
+        "prefill": 195.2,
+        "gather": 0.9,
+        "decode": 1999.1,
+        "vocab": 1011.5
+      },
+      {
+        "mel": 146.6,
+        "whisper": 1176.5,
+        "adaptor": 2.7,
+        "prefill": 197.7,
+        "gather": 1.2,
+        "decode": 1986.8,
+        "vocab": 1014.5
+      }
+    ]
+  },
+  {
+    "apk": "e4a73c5fa73f1ef6417832394103b5cb56ea22fcb47c04850358be5b436ec949",
+    "model": "571dc83e4dd4567bcf2070151d209454be4f6396d98b590ab92dfb49cddde178",
+    "pcm": "d12e6a6f55df978203709eef1df7f542baa812c3a6837a689992e9eaff6f9788",
+    "audio_s": 22.06,
+    "backend": "cpu",
+    "load_ms": [
+      834.246875,
+      1.435417
+    ],
+    "infer_ms": [
+      29848.956707,
+      28716.792385
+    ],
+    "rtf": [
+      1.3530805397552133,
+      1.3017584943336358
+    ],
+    "speed": [
+      0.7390543065388486,
+      0.7681916456492152
+    ],
+    "htp_ops": [
+      0,
+      0
+    ],
+    "peak_sampled_kib": 1019736,
+    "groups": [
+      "4:cpuset:/moderate"
+    ],
+    "samples": 596,
+    "output": "c01b22bcf2b1475bba30fffe28767440433a2f06276ee24534c1f16e33c07054",
+    "worker_masks": [
+      [
+        0,
+        1,
+        4,
+        5
+      ]
+    ],
+    "thermal_raw": {
+      "battery": {
+        "first": 34600,
+        "peak": 35000,
+        "last": 35000
+      },
+      "cpu-0-0-0": {
+        "first": 55600,
+        "peak": 102300,
+        "last": 62500
+      },
+      "cpu-1-0-0": {
+        "first": 51700,
+        "peak": 92600,
+        "last": 60600
+      }
+    },
+    "moss_graphs": [
+      434,
+      434
+    ],
+    "moss_cpu_counts": [
+      162657,
+      162657
+    ],
+    "moss_stage_ms": [
+      {
+        "mel": 294.0,
+        "whisper": 15687.0,
+        "adaptor": 28.5,
+        "prefill": 4781.5,
+        "gather": 13.4,
+        "decode": 7711.7,
+        "vocab": 1153.4
+      },
+      {
+        "mel": 509.6,
+        "whisper": 16979.3,
+        "adaptor": 57.9,
+        "prefill": 3345.8,
+        "gather": 11.7,
+        "decode": 6656.1,
+        "vocab": 996.5
+      }
+    ]
+  },
+  {
+    "apk": "e4a73c5fa73f1ef6417832394103b5cb56ea22fcb47c04850358be5b436ec949",
+    "model": "ed6c35d0d527c5d03171c3eb448e2150a42c76a51e3e73aa821e351c3da8307c",
+    "pcm": "d12e6a6f55df978203709eef1df7f542baa812c3a6837a689992e9eaff6f9788",
+    "audio_s": 22.06,
+    "backend": "htp",
+    "load_ms": [
+      1310.747343,
+      0.621562
+    ],
+    "infer_ms": [
+      5534.087967,
+      5649.82729
+    ],
+    "rtf": [
+      0.2508652750226655,
+      0.2561118445149592
+    ],
+    "speed": [
+      3.9862033512196966,
+      3.904544133418988
+    ],
+    "htp_ops": [
+      90866,
+      90866
+    ],
+    "peak_sampled_kib": 440172,
+    "groups": [
+      "4:cpuset:/moderate"
+    ],
+    "samples": 140,
+    "output": "0f7448be611082d116b0698be69ce0461cdbfcf770acfb14d817f98d5066808f",
+    "worker_masks": [
+      [
+        0,
+        1,
+        4,
+        5
+      ]
+    ],
+    "thermal_raw": {
+      "battery": {
+        "first": 35500,
+        "peak": 35500,
+        "last": 35500
+      },
+      "cpu-0-0-0": {
+        "first": 74900,
+        "peak": 90300,
+        "last": 62100
+      },
+      "cpu-1-0-0": {
+        "first": 64500,
+        "peak": 88000,
+        "last": 60600
+      }
+    },
+    "moss_graphs": [
+      322,
+      322
+    ],
+    "moss_cpu_counts": [
+      162,
+      162
+    ],
+    "moss_stage_ms": [
+      {
+        "mel": 71.1,
+        "whisper": 1256.6,
+        "adaptor": 3.2,
+        "prefill": 225.4,
+        "gather": 1.2,
+        "decode": 2842.1,
+        "vocab": 981.7
+      },
+      {
+        "mel": 146.7,
+        "whisper": 1241.2,
+        "adaptor": 3.1,
+        "prefill": 223.4,
+        "gather": 1.2,
+        "decode": 2825.4,
+        "vocab": 1026.8
+      }
+    ]
+  },
+  {
+    "apk": "e4a73c5fa73f1ef6417832394103b5cb56ea22fcb47c04850358be5b436ec949",
+    "model": "571dc83e4dd4567bcf2070151d209454be4f6396d98b590ab92dfb49cddde178",
+    "pcm": "8cda406b2cf6e25a495646c906762a4033129b4acdf09f4da40d3502f71c2008",
+    "audio_s": 44.0,
+    "backend": "htp",
+    "load_ms": [
+      515.346563,
+      0.534636
+    ],
+    "infer_ms": [
+      9932.947028,
+      10097.547601
+    ],
+    "rtf": [
+      0.22574879609090912,
+      0.22948971820454547
+    ],
+    "speed": [
+      4.429702471579515,
+      4.357493694374118
+    ],
+    "htp_ops": [
+      166465,
+      166465
+    ],
+    "peak_sampled_kib": 375860,
+    "groups": [
+      "4:cpuset:/moderate"
+    ],
+    "samples": 217,
+    "output": "aad1f42cc3fe580b38b0bb68aa921ea856632ba2716d8b2104281876d950b182",
+    "worker_masks": [
+      [
+        0,
+        1,
+        4,
+        5
+      ]
+    ],
+    "thermal_raw": {
+      "battery": {
+        "first": 35100,
+        "peak": 35200,
+        "last": 35200
+      },
+      "cpu-0-0-0": {
+        "first": 57100,
+        "peak": 81800,
+        "last": 61400
+      },
+      "cpu-1-0-0": {
+        "first": 49800,
+        "peak": 80700,
+        "last": 60200
+      }
+    },
+    "moss_graphs": [
+      589,
+      589
+    ],
+    "moss_cpu_counts": [
+      297,
+      297
+    ],
+    "moss_stage_ms": [
+      {
+        "mel": 205.2,
+        "whisper": 2397.3,
+        "adaptor": 5.3,
+        "prefill": 363.4,
+        "gather": 1.3,
+        "decode": 4686.0,
+        "vocab": 2071.6
+      },
+      {
+        "mel": 284.2,
+        "whisper": 2372.6,
+        "adaptor": 5.4,
+        "prefill": 351.1,
+        "gather": 1.5,
+        "decode": 4677.0,
+        "vocab": 2217.4
+      }
+    ]
+  },
+  {
+    "apk": "e4a73c5fa73f1ef6417832394103b5cb56ea22fcb47c04850358be5b436ec949",
+    "model": "571dc83e4dd4567bcf2070151d209454be4f6396d98b590ab92dfb49cddde178",
+    "pcm": "a29462b8ebd467318000e683b9117ade46230d3255ed2024e7db894abd9b38c9",
+    "audio_s": 11.0,
+    "backend": "htp",
+    "upstream": "4090b9da6987e5e01b5bbdb748dd7e8f075ca801e11df995979219bd90b9c4b7",
+    "load_ms": [
+      688.205781,
+      1.232032,
+      1735.328177,
+      830.575104
+    ],
+    "infer_ms": [
+      3133.600103,
+      3411.975155,
+      2770.157447,
+      3562.907811
+    ],
+    "rtf": [
+      0.28487273663636364,
+      0.31017955954545456,
+      0.25183249518181816,
+      0.3239007100909091
+    ],
+    "speed": [
+      3.5103394301873365,
+      3.2239390676336854,
+      3.970893427704869,
+      3.087365877399066
+    ],
+    "htp_ops": [
+      40848,
+      40848,
+      40848
+    ],
+    "peak_sampled_kib": 1405036,
+    "groups": [
+      "4:cpuset:/moderate"
+    ],
+    "samples": 176,
+    "output": "449369322dc44d81c81f082cdb728c6b6f5acbeecd556daa5ca84caa8ef6a1ee",
+    "worker_masks": [
+      [
+        0,
+        1,
+        4,
+        5
+      ]
+    ],
+    "thermal_raw": {
+      "battery": {
+        "first": 35000,
+        "peak": 35400,
+        "last": 35400
+      },
+      "cpu-0-0-0": {
+        "first": 88800,
+        "peak": 101100,
+        "last": 98800
+      },
+      "cpu-1-0-0": {
+        "first": 86900,
+        "peak": 91100,
+        "last": 87200
+      }
+    },
+    "moss_graphs": [
+      144,
+      144,
+      144
+    ],
+    "moss_cpu_counts": [
+      73,
+      73,
+      73
+    ],
+    "moss_stage_ms": [
+      {
+        "mel": 66.4,
+        "whisper": 1216.6,
+        "adaptor": 1.9,
+        "prefill": 126.4,
+        "gather": 0.5,
+        "decode": 949.3,
+        "vocab": 587.5
+      },
+      {
+        "mel": 134.7,
+        "whisper": 1195.3,
+        "adaptor": 1.8,
+        "prefill": 125.8,
+        "gather": 0.5,
+        "decode": 979.7,
+        "vocab": 812.4
+      },
+      {
+        "mel": 160.6,
+        "whisper": 1179.3,
+        "adaptor": 1.8,
+        "prefill": 126.3,
+        "gather": 0.6,
+        "decode": 956.8,
+        "vocab": 972.9
+      }
+    ]
+  },
+  {
+    "apk": "100ccd0cc21467e86274ebd74a63ab3e7b2df1f0477625a922ae93ff069ac897",
+    "model": "571dc83e4dd4567bcf2070151d209454be4f6396d98b590ab92dfb49cddde178",
+    "pcm": "a29462b8ebd467318000e683b9117ade46230d3255ed2024e7db894abd9b38c9",
+    "audio_s": 11.0,
+    "backend": "cpu",
+    "load_ms": [
+      754.783281,
+      3.823333
+    ],
+    "infer_ms": [
+      34237.612279,
+      25781.065771
+    ],
+    "rtf": [
+      3.1125102071818187,
+      2.343733251909091
+    ],
+    "speed": [
+      0.3212840869381235,
+      0.4266697155853588
+    ],
+    "htp_ops": [
+      0,
+      0
+    ],
+    "peak_sampled_kib": 902732,
+    "groups": [
+      "4:cpuset:/moderate"
+    ],
+    "samples": 609,
+    "output": "5523f53fc1099edb2abe4a7fbbb4961aa59cec95c2536edc83d028ca64449c4c",
+    "worker_masks": [
+      [
+        0,
+        1,
+        4,
+        5
+      ]
+    ],
+    "thermal_raw": {
+      "battery": {
+        "first": 35700,
+        "peak": 36000,
+        "last": 36000
+      },
+      "cpu-0-0-0": {
+        "first": 61700,
+        "peak": 100400,
+        "last": 62100
+      },
+      "cpu-1-0-0": {
+        "first": 57100,
+        "peak": 76000,
+        "last": 61000
+      }
+    },
+    "moss_graphs": [
+      215,
+      215
+    ],
+    "moss_cpu_counts": [
+      80605,
+      80605
+    ],
+    "moss_stage_ms": [
+      {
+        "mel": 457.2,
+        "whisper": 22390.3,
+        "adaptor": 40.2,
+        "prefill": 5741.7,
+        "gather": 4.9,
+        "decode": 4684.2,
+        "vocab": 705.7
+      },
+      {
+        "mel": 543.2,
+        "whisper": 18636.4,
+        "adaptor": 79.2,
+        "prefill": 2899.1,
+        "gather": 4.4,
+        "decode": 2875.4,
+        "vocab": 584.5
+      }
+    ]
+  },
+  {
+    "apk": "3d57b4be38917cb2bf6b751b35908fd75c5a2218d1467f1d51f2ade4d61c98e8",
+    "model": "571dc83e4dd4567bcf2070151d209454be4f6396d98b590ab92dfb49cddde178",
+    "pcm": "a29462b8ebd467318000e683b9117ade46230d3255ed2024e7db894abd9b38c9",
+    "audio_s": 11.0,
+    "backend": "htp",
+    "load_ms": [
+      650.810573,
+      0.518438
+    ],
+    "infer_ms": [
+      3052.455624,
+      3129.783592
+    ],
+    "rtf": [
+      0.27749596581818187,
+      0.28452578109090915
+    ],
+    "speed": [
+      3.6036559920846205,
+      3.514619997407156
+    ],
+    "htp_ops": [
+      40848,
+      40848,
+      40848
+    ],
+    "peak_sampled_kib": 363132,
+    "groups": [
+      "4:cpuset:/moderate"
+    ],
+    "samples": 117,
+    "output": "5523f53fc1099edb2abe4a7fbbb4961aa59cec95c2536edc83d028ca64449c4c",
+    "worker_masks": [
+      [
+        0,
+        1,
+        4,
+        5
+      ]
+    ],
+    "thermal_raw": {
+      "battery": {
+        "first": 34700,
+        "peak": 34800,
+        "last": 34800
+      },
+      "cpu-0-0-0": {
+        "first": 54800,
+        "peak": 64500,
+        "last": 52900
+      },
+      "cpu-1-0-0": {
+        "first": 49000,
+        "peak": 55200,
+        "last": 52100
+      }
+    },
+    "moss_graphs": [
+      144,
+      144,
+      144
+    ],
+    "moss_cpu_counts": [
+      73,
+      73,
+      73
+    ],
+    "moss_stage_ms": [
+      {
+        "mel": 96.6,
+        "whisper": 1219.6,
+        "adaptor": 1.7,
+        "prefill": 123.5,
+        "gather": 0.3,
+        "decode": 964.1,
+        "vocab": 481.4
+      },
+      {
+        "mel": 148.2,
+        "whisper": 1186.3,
+        "adaptor": 1.9,
+        "prefill": 136.2,
+        "gather": 0.3,
+        "decode": 946.2,
+        "vocab": 537.5
+      },
+      {
+        "mel": 152.3,
+        "whisper": 1216.1,
+        "adaptor": 1.9,
+        "prefill": 123.7,
+        "gather": 0.3,
+        "decode": 972.9,
+        "vocab": 517.4
+      }
+    ],
+    "benchmark_callback_ms": 3167.087
+  },
+  {
+    "apk": "9235171aca3d5b1a398d087f94717de1e721e087be295a9bf9edacdc28229b82",
+    "model": "571dc83e4dd4567bcf2070151d209454be4f6396d98b590ab92dfb49cddde178",
+    "pcm": "a29462b8ebd467318000e683b9117ade46230d3255ed2024e7db894abd9b38c9",
+    "audio_s": 11.0,
+    "backend": "cpu",
+    "load_ms": [
+      625.860781,
+      0.744063
+    ],
+    "infer_ms": [
+      24462.434835,
+      26957.727282
+    ],
+    "rtf": [
+      2.223857712272727,
+      2.450702480181818
+    ],
+    "speed": [
+      0.4496690568291911,
+      0.40804626758520673
+    ],
+    "htp_ops": [
+      0,
+      0,
+      0
+    ],
+    "peak_sampled_kib": 976208,
+    "groups": [
+      "4:cpuset:/moderate"
+    ],
+    "samples": 779,
+    "output": "5523f53fc1099edb2abe4a7fbbb4961aa59cec95c2536edc83d028ca64449c4c",
+    "worker_masks": [
+      [
+        0,
+        1,
+        4,
+        5
+      ]
+    ],
+    "thermal_raw": {
+      "battery": {
+        "first": 34800,
+        "peak": 34800,
+        "last": 34400
+      },
+      "cpu-0-0-0": {
+        "first": 61400,
+        "peak": 86500,
+        "last": 50200
+      },
+      "cpu-1-0-0": {
+        "first": 75700,
+        "peak": 89200,
+        "last": 48600
+      }
+    },
+    "moss_graphs": [
+      215,
+      215,
+      215
+    ],
+    "moss_cpu_counts": [
+      80605,
+      80605,
+      80605
+    ],
+    "moss_stage_ms": [
+      {
+        "mel": 365.1,
+        "whisper": 17941.9,
+        "adaptor": 18.1,
+        "prefill": 2767.0,
+        "gather": 6.6,
+        "decode": 2563.9,
+        "vocab": 620.7
+      },
+      {
+        "mel": 568.5,
+        "whisper": 19827.1,
+        "adaptor": 18.1,
+        "prefill": 2957.2,
+        "gather": 6.5,
+        "decode": 2810.8,
+        "vocab": 601.3
+      },
+      {
+        "mel": 566.8,
+        "whisper": 19554.3,
+        "adaptor": 17.1,
+        "prefill": 2760.6,
+        "gather": 6.6,
+        "decode": 2426.5,
+        "vocab": 621.6
+      }
+    ],
+    "benchmark_callback_ms": 26116.824
+  }
+]
