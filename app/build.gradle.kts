@@ -10,12 +10,14 @@ plugins {
 val targetAbis = (project.findProperty("targetAbis") as String? ?: "arm64-v8a")
     .split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
+val phoneBuild = providers.gradleProperty("termuxPrebuilt").isPresent
+
 android {
     namespace = "dev.notune.transcribe"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.notune.transcribe"
+        applicationId = "io.github.markon101.transcribe"
         minSdk = 26
         targetSdk = 36
         versionCode = 23
@@ -69,7 +71,10 @@ android {
     // Source sets — the Rust-built .so files land in jniLibs via cargo-ndk
     sourceSets {
         getByName("main") {
-            jniLibs.srcDirs("src/main/jniLibs")
+            if (phoneBuild) {
+                jniLibs.setSrcDirs(listOf(rootProject.file("build/phone/jni")))
+                assets.srcDir(rootProject.file("build/phone/assets"))
+            }
         }
     }
 
@@ -198,7 +203,7 @@ val cargoNdkBuild by tasks.registering(Exec::class) {
 
 // Wire the cargo-ndk build into the Android build lifecycle
 tasks.named("preBuild") {
-    dependsOn(cargoNdkBuild)
+    if (!phoneBuild) dependsOn(cargoNdkBuild)
 }
 
 // ---------------------------------------------------------------------------
