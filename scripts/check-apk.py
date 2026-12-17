@@ -1,4 +1,5 @@
 """Check stored ARM64 entries and runtime dependency closure in the final ZIP."""
+import os
 import re
 import struct
 import subprocess
@@ -26,8 +27,14 @@ with zipfile.ZipFile(sys.argv[1]) as apk, tempfile.TemporaryDirectory() as tmp:
     htp = "libastra_htp.so" in names
     require(htp == ("assets/v79.bin" in files), "DSP payload mismatch")
     require("assets/MOSS-LICENSES.txt" in files, "Missing notices")
+    expected = os.environ.get("EXPECT_HTP")
+    if expected is not None:
+        require(expected == str(int(htp)), "Unexpected hardware profile")
     if htp:
         system.add("libOpenCL.so")
+        required.update({"libastra_htp.so", "libggml.so", "libggml-cpu.so",
+                         "libggml-opencl.so", "libggml-hexagon.so", "libggml-base.so"})
+    require(names == required, f"Unexpected plugin set {names ^ required}")
     for f in libs:
         info = apk.getinfo(f)
         require(f.startswith("lib/arm64-v8a/") and info.compress_type == 0, f)
