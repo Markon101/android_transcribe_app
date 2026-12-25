@@ -3,6 +3,9 @@ package dev.notune.transcribe.settings
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import dev.notune.transcribe.audio.MicMix
+import dev.notune.transcribe.audio.MicOptions
+import dev.notune.transcribe.audio.MicSource
 import dev.notune.transcribe.engine.LanguageChoice
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +29,18 @@ class Settings(context: Context) {
 
     private fun switch(key: String, default: Boolean) =
         Value({ getBoolean(key, default) }, { putBoolean(key, it) })
+
+    val micSource = Value(
+        { MicSource.entries.firstOrNull { it.name == getString("mic_source", null) } ?: MicSource.AUTO },
+        { putString("mic_source", it.name) },
+    )
+    val micMix = Value(
+        { MicMix.entries.firstOrNull { it.name == getString("mic_mix", null) } ?: MicMix.AVERAGE },
+        { putString("mic_mix", it.name) },
+    )
+    val micGain = Value({ getInt("mic_gain_db", 0).coerceIn(-12, 12) }, { putInt("mic_gain_db", it) })
+    val micLowCut = switch("mic_low_cut", false)
+    fun micOptions() = MicOptions(micSource.value, micMix.value, micLowCut.value, micGain.value)
 
     val recordOnOpen = switch("record_on_open", false)
     val hexagon = switch("astra_hexagon", true)

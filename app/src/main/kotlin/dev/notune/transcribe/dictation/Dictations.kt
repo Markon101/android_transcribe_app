@@ -23,7 +23,7 @@ class Dictations(
     private var recording: Dictation? = null
 
     /** Replaced by tests, which speak through a file. */
-    var microphone: (Context) -> AudioInput = ::Microphone
+    var microphone: (Context) -> AudioInput = { Microphone(it, settings.micOptions()) }
 
     /** For the panel and the keyboard: the user decides when it ends. */
     fun start(languageHint: String? = null): Dictation = start(

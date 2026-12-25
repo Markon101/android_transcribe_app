@@ -1,4 +1,4 @@
-# Astra Voice r3 · S25
+# Astra Voice r4 · S25
 
 Use [the local handoff](plans/HANDOFF.md) for the private Termux build. The original upstream documentation follows.
 

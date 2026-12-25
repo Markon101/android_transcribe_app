@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity() {
                             when (screen) {
                                 SCREEN_MODELS -> ModelsScreen(this@MainActivity)
                                 SCREEN_SETTINGS -> SettingsScreen(this@MainActivity)
+                                SCREEN_MICROPHONE -> MicrophoneScreen(this@MainActivity)
                                 SCREEN_HELP -> HelpScreen(this@MainActivity)
                                 SCREEN_ABOUT -> AboutScreen(this@MainActivity)
                                 SCREEN_LICENSES -> LicensesScreen(this@MainActivity)
@@ -174,12 +175,13 @@ class MainActivity : ComponentActivity() {
         const val SCREEN_HOME = "home"
         const val SCREEN_MODELS = "models"
         const val SCREEN_SETTINGS = "settings"
+        const val SCREEN_MICROPHONE = "microphone"
         const val SCREEN_HELP = "help"
         const val SCREEN_ABOUT = "about"
         const val SCREEN_LICENSES = "licenses"
         const val SCREEN_FILE = "file"
         const val SCREEN_SUBTITLES = "subtitles"
-        private val SCREENS = setOf(SCREEN_HOME, SCREEN_MODELS, SCREEN_SETTINGS, SCREEN_HELP, SCREEN_ABOUT, SCREEN_LICENSES, SCREEN_FILE, SCREEN_SUBTITLES)
+        private val SCREENS = setOf(SCREEN_HOME, SCREEN_MODELS, SCREEN_SETTINGS, SCREEN_MICROPHONE, SCREEN_HELP, SCREEN_ABOUT, SCREEN_LICENSES, SCREEN_FILE, SCREEN_SUBTITLES)
         private const val STACK = "stack"
 
         /** Whether the user sees the app right now. */

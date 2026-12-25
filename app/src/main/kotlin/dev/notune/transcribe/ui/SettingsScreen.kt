@@ -36,6 +36,8 @@ fun SettingsScreen(activity: MainActivity) {
     ScrollScreen(stringResource(R.string.settings), activity::back) {
         SectionCard {
             SectionTitle(stringResource(R.string.settings_recording))
+            val source by settings.micSource.flow.collectAsStateWithLifecycle()
+            ListRow("Microphone", supporting = source.title(), icon = R.drawable.ic_mic, onClick = { activity.open(MainActivity.SCREEN_MICROPHONE) })
             SwitchRow("MOSS · Hexagon", "Try the S25 NPU when loading MOSS. Restart Astra Voice after changing this setting.", null, settings.hexagon)
             SwitchRow(stringResource(R.string.stop_after_pause), stringResource(R.string.stop_after_pause_text), null, settings.stopAfterPause)
             SwitchRow(stringResource(R.string.pause_other_audio), stringResource(R.string.pause_other_audio_text), null, settings.pauseOtherAudio)

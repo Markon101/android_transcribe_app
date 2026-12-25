@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Astra Voice</string>
-    <string name="voice_keyboard_label">Teclat de veu (fora de línia)</string>
     <string name="file_share_label">Converteix en text</string>
     <string name="ok">D’acord</string>
     <string name="back">Enrere</string>

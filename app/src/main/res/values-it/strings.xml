@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Astra Voice</string>
-    <string name="voice_keyboard_label">Tastiera vocale (offline)</string>
     <string name="file_share_label">Converti in testo</string>
     <string name="ok">OK</string>
     <string name="back">Indietro</string>

@@ -23,34 +23,50 @@ fun interface AudioInput {
     }
 }
 
-/** The microphone. [context] may carry the identity of an app that we record for. */
-class Microphone(private val context: Context) : AudioInput {
-    @SuppressLint("MissingPermission")  // open() reports a missing permission as an IOException
-    override fun open(): AudioInput.Stream {
+/** [context] may carry the identity of an app that we record for. */
+class Microphone(private val context: Context, private val options: MicOptions = MicOptions()) : AudioInput {
+    @SuppressLint("MissingPermission")
+    override fun open(): MicStream {
+        val stereo = options.source.stereo
+        val rate = if (stereo) 48000 else RATE
+        val mask = if (stereo) AudioFormat.CHANNEL_IN_STEREO else AudioFormat.CHANNEL_IN_MONO
+        val channels = if (stereo) 2 else 1
         val format = AudioFormat.Builder()
-            .setSampleRate(RATE)
+            .setSampleRate(rate)
             .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-            .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+            .setChannelMask(mask)
             .build()
-        val smallest = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        for (source in intArrayOf(MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.MIC)) {
+        val smallest = AudioRecord.getMinBufferSize(rate, mask, AudioFormat.ENCODING_PCM_16BIT)
+        val sources = when (options.source) {
+            MicSource.AUTO -> intArrayOf(MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.MIC)
+            MicSource.MIC, MicSource.STEREO -> intArrayOf(MediaRecorder.AudioSource.MIC)
+            MicSource.CAMCORDER -> intArrayOf(MediaRecorder.AudioSource.CAMCORDER)
+            MicSource.UNPROCESSED -> intArrayOf(MediaRecorder.AudioSource.UNPROCESSED)
+        }
+        for (source in sources) {
             val record = try {
                 AudioRecord.Builder()
                     .setAudioSource(source)
                     .setAudioFormat(format)
-                    .setBufferSizeInBytes(maxOf(smallest, 2 * RATE))  // a second of patience
+                    .setBufferSizeInBytes(maxOf(smallest, 2 * rate * channels))
                     .apply { if (Build.VERSION.SDK_INT >= 31) setContext(context) }
                     .build()
             } catch (_: Exception) {
                 continue
             }
-            if (record.state == AudioRecord.STATE_INITIALIZED) {
-                try {
+            try {
+                if (record.state == AudioRecord.STATE_INITIALIZED &&
+                    record.sampleRate == rate && record.channelCount == channels
+                ) {
                     record.startRecording()
-                    if (record.recordingState == AudioRecord.RECORDSTATE_RECORDING) return RecordStream(record)
-                } catch (_: IllegalStateException) {
-                    // Try the next source.
+                    if (record.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                        return MicStream(record, options)
+                    }
                 }
+            } catch (_: IllegalStateException) {
+                // Only Auto has an alternate source.
+            } catch (_: SecurityException) {
+                // The permission may change while opening.
             }
             record.release()
         }
@@ -60,6 +76,66 @@ class Microphone(private val context: Context) : AudioInput {
     companion object {
         const val RATE = 16_000
     }
+}
+
+/** Owns one AudioRecord. External audio, file input and subtitles bypass these settings. */
+class MicStream internal constructor(private val record: AudioRecord, options: MicOptions) : AudioInput.Stream {
+    private val input = RecordStream(record)
+    private val filter = MicFilter(options)
+    private val stereo = if (options.source.stereo) StereoInput(options.mix) else null
+
+    private class StereoInput(mix: MicMix) {
+        val mixer = StereoMixer(mix)
+        val resampler = Resampler(48000, Microphone.RATE)
+        val interleaved = ShortArray(StereoMixer.FRAMES * 2)
+        val ready = SampleQueue()
+        var different = false
+
+        fun read(input: RecordStream, buffer: ShortArray): Boolean {
+            while (ready.size < buffer.size) {
+                if (!input.read(interleaved)) return false
+                if (!different) {
+                    different = (0 until StereoMixer.FRAMES).any { interleaved[2*it] != interleaved[2*it+1] }
+                }
+                val mono = mixer.process(interleaved)
+                val pcm = resampler.process(mono, mono.size)
+                ready.add(ShortArray(pcm.size) { pcm[it].toInt().coerceIn(-32768, 32767).toShort() }, pcm.size)
+            }
+            ready.take(buffer)
+            return true
+        }
+    }
+
+    override fun read(buffer: ShortArray): Boolean {
+        if (!(stereo?.read(input, buffer) ?: input.read(buffer))) return false
+        filter.apply(buffer)
+        return true
+    }
+
+    /** For a user-initiated check only. No samples, device names or identifiers persist. */
+    fun describe(): String {
+        val source = when (record.audioSource) {
+            MediaRecorder.AudioSource.MIC -> "MIC"
+            MediaRecorder.AudioSource.VOICE_RECOGNITION -> "VOICE_RECOGNITION"
+            MediaRecorder.AudioSource.CAMCORDER -> "CAMCORDER"
+            MediaRecorder.AudioSource.UNPROCESSED -> "UNPROCESSED"
+            else -> "Source ${record.audioSource}"
+        }
+        val mapping = if (Build.VERSION.SDK_INT >= 28) runCatching {
+            val mics = record.activeMicrophones
+            val maps = mics.flatMap { it.channelMapping }
+            val kind = when {
+                maps.isEmpty() -> "mapping unknown"
+                maps.any { it.second == android.media.MicrophoneInfo.CHANNEL_MAPPING_PROCESSED } -> "processed"
+                else -> "direct mapping reported"
+            }
+            if (mics.isEmpty()) null else "${mics.size} active · $kind"
+        }.getOrNull() else null
+        val pair = stereo?.let { if (it.different) "Channels differ" else "Identical channels" }
+        return listOfNotNull("$source · ${record.sampleRate} Hz · ${record.channelCount} ch", mapping, pair).joinToString("\n")
+    }
+
+    override fun close() = input.close()
 }
 
 internal class RecordStream(private val record: AudioRecord) : AudioInput.Stream {
