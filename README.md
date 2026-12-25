@@ -1,28 +1,107 @@
-# Astra Voice · Android Native Speech Intelligence
+# Astra Voice r3 · S25
 
-On-device Android transcription, built on a Galaxy S25 Ultra in Termux. This fork of [Offline Voice Input](https://github.com/notune/android_transcribe_app) retains the Java app and Rust JNI engine and adds [MOSS Transcribe + Diarize](https://github.com/Markon101/moss-transcribe.cpp). Install ID **io.github.markon101.transcribe** coexists with the original.
+Use [the local handoff](plans/HANDOFF.md) for the private Termux build. The original upstream documentation follows.
 
-The phone build runs without Termux after installation. It has no Internet permission and ships without weights. Use **Models → Import model file** to copy a trusted GGUF into private storage. Start with the [pinned MOSS Q4](https://huggingface.co/mudler/moss-transcribe.cpp-gguf/resolve/54e4bbd17da3f84adf1c1bcf7791b9b9266f741e/moss-transcribe-q4_0.gguf). Verify the [hash](docs/BACKENDS.md) before import. Model links open externally.
+# Offline Voice Input
 
-- Share audio to Astra Voice. MOSS displays seconds and speaker labels. Labels can restart at a chunk boundary.
-- Try voice input, the keyboard or live subtitles for plain text. The underlying Android integrations are inherited. See [device test status](plans/HANDOFF.md) before relying on them.
-- The default phone build includes CPU MOSS and transcribe.cpp. A private S25 build can add a matched v79 runtime and a Hexagon toggle. Run the in-app benchmark to see the completed graph counts. A positive HTP count confirms accelerated work on that clip. No Qualcomm binaries, weights or signing material are published here.
+Turns speech into text on Android, entirely on the phone. The app has no internet permission, no account and no tracking, and it never stores recordings.
 
-## Build on the phone
+[<img src="https://i.ibb.co/q0mdc4Z/get-it-on-github.png"
+alt="Get it on GitHub"
+height="80">](https://github.com/notune/android_transcribe_app/releases/latest)
+[<img src="https://play.google.com/intl/en_us/badges/images/generic/en-play-badge.png"
+alt="Get it on Google Play"
+height="80">](https://play.google.com/store/apps/details?id=dev.notune.transcribe)
+[<img src=".github/badges/get-it-on-obtainium.png"
+alt="Get it on Obtainium"
+height="80">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22dev.notune.transcribe%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fnotune%2Fandroid_transcribe_app%22%2C%22author%22%3A%22notune%22%2C%22name%22%3A%22Offline%20Voice%20Input%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22fdroid%5C%22%2C%5C%22invertAPKFilter%5C%22%3Atrue%7D%22%7D)
 
-With [Termux and SDK prerequisites](docs/BUILD.md) installed, run from the project root.
+<p>
+  <img src="docs/screenshots/panel.png" width="32%" alt="The voice panel over a chat">
+  <img src="docs/screenshots/keyboard.png" width="32%" alt="The voice keyboard while recording">
+  <img src="docs/screenshots/subtitles.png" width="32%" alt="Live subtitles over a video">
+</p>
+<p>
+  <img src="docs/screenshots/file.png" width="32%" alt="The text of an audio file">
+  <img src="docs/screenshots/models.png" width="32%" alt="The list of speech models">
+  <img src="docs/screenshots/home.png" width="32%" alt="The home screen: voice input is ready">
+</p>
+
+## What it does
+
+- **Voice input in any app**: a small panel for the microphone button of keyboards, apps and websites
+- **Voice keyboard** with a large record button, space, enter, backspace and a key back to the previous keyboard. Slide along the space bar to move the cursor, and from backspace to the left to delete words.
+- **Speech recognition service** for apps that use Android's `SpeechRecognizer`
+- **Live subtitles** for videos, podcasts and other sound (Android 10 and newer)
+- **Text from audio and video files**, also from recordings that last for hours
+- **Models**: open a `.gguf` file for [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) with the app, switch between models, measure their speed. Some translate into English.
+
+The included model understands 25 languages: Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish and Ukrainian. Models for more languages can be added.
+
+The app itself is available in English, German, Spanish, Catalan, French, Italian, Portuguese and Russian. It needs Android 8 or newer and a 64-bit processor.
+
+## Which keyboards work with it?
+
+| Keyboard | |
+|---|---|
+| HeliBoard, FlorisBoard, AnySoftKeyboard, Unexpected Keyboard | Turn on the voice keyboard of this app. Their microphone key then opens it. |
+| SwiftKey | Turn off *Multi-modal voice typing* in its settings under *Rich input*. Its microphone key then opens the voice panel. |
+| Gboard, Samsung Keyboard | Their microphone key only works with the voice input of Google or Samsung. Switch to the voice keyboard of this app instead. |
+
+The help page in the app explains the steps.
+
+## Editions
+
+| Edition | Gradle flavor | Speech model |
+|---|---|---|
+| Google Play | `play` | included, as an asset pack |
+| Complete APK | `complete` | included |
+| Without a model (F-Droid) | `fdroid` | downloaded in the browser and imported on first start |
+
+The included model is [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) (25 European languages, CC-BY-4.0) in the 4-bit version from [handy-computer](https://huggingface.co/handy-computer/parakeet-ultra-gguf). `tools/repack_model.py` stores some of its tensors in another format, so that the app can use the file straight from the APK and needs much less memory.
+
+## Building
+
+You need JDK 17 or newer and the Android SDK with NDK 28.2.13676358 and CMake 3.22.1.
 
 ```sh
-scripts/setup-termux.sh
-scripts/doctor.sh
-scripts/build-apk.sh
-scripts/test.sh
+git clone --recurse-submodules https://github.com/notune/android_transcribe_app.git
+cd android_transcribe_app
+./gradlew :app:assembleFdroidDebug      # without a model
+
+tools/fetch_model.sh                    # downloads and prepares the model, 486 MB
+./gradlew :app:assembleCompleteDebug
 ```
 
-Output is `app/build/outputs/apk/fdroid/debug/app-fdroid-debug.apk`. This is a debug-signed development APK. The [benchmarks](docs/BENCHMARKING.md) exercise packaged libraries through ART under the Termux UID. Installed-app tests are tracked separately.
+transcribe.cpp is a submodule. The build works on a copy of it with `third_party/patches/transcribe.cpp.patch` applied, which adds loading a model from a part of a file (needed to use it inside the APK), limits the CPU variants that are built, and contains the fix from [pull request 218](https://github.com/handy-computer/transcribe.cpp/pull/218), without which live text stops after the end of a sentence.
 
-[Build](docs/BUILD.md) · [Architecture and backends](docs/BACKENDS.md) · [Testing](docs/TESTING.md) · [Plans](plans/README.md) · [Contributor notes](CONTRIBUTING.md) · [Agent guide](AGENTS.md)
+## Tests
 
-## Credits
+```sh
+./gradlew :app:testFdroidDebugUnitTest
 
-[Noah Mühl and contributors](https://github.com/notune/android_transcribe_app) created the upstream app, distributed under the [MIT license](LICENSE). [Upstream guide](UPSTREAM.md) preserves the original usage notes, screenshots and desktop workflow. Its store buttons and package-specific commands refer to the original app. Also see [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp), [OpenMOSS](https://github.com/OpenMOSS/MOSS-Transcribe-Diarize), [LocalAI's C++ port](https://github.com/localai-org/moss-transcribe.cpp), [ggml](https://github.com/ggml-org/ggml) and the [S25 Ultra Compute Lab](https://github.com/Markon101/s25-ultra-compute-lab). Model and SDK terms are separate from the app license.
+# On a device or emulator. The import test needs a small model, the live text test the recommended Nemotron:
+adb push whisper-tiny-Q8_0.gguf nemotron-3.5-asr-streaming-0.6b-Q4_K_M.gguf /data/local/tmp/
+./gradlew :app:connectedCompleteDebugAndroidTest
+```
+
+The tests on the device play the part of other apps and replace the microphone with a recording, so they need no sound.
+
+## Code
+
+Everything is in `app/src/main/kotlin/dev/notune/transcribe`:
+
+| Package | |
+|---|---|
+| `engine` | the one loaded model that all features share, voice activity detection, joining of text |
+| `dictation` | a recording and how it becomes text; text that could not be inserted |
+| `audio` | microphone, resampling, audio focus |
+| `panel`, `keyboard`, `recognizer`, `subtitles`, `files` | one package for each feature |
+| `models` | recommended models, import, speed test |
+| `ui`, `settings` | the screens of the app |
+
+`app/src/main/cpp/native.cpp` connects Kotlin with transcribe.cpp. Releases are described in [docs/releasing.md](docs/releasing.md).
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE). The licenses of the parts it uses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -1,6 +1,6 @@
 # Android Native Speech Intelligence
 
-Start with [handoff](plans/HANDOFF.md), [build](docs/BUILD.md) and [backend boundaries](docs/BACKENDS.md).
+Start with [the r3 handoff](plans/HANDOFF.md). The Java and Rust notes below apply to r2 only.
 Read git status and inspect pending changes before editing. Work from the repository root in app-private storage.
 
 - Java UI, Android services and audio decoding live in app/src/main/java/dev/notune/transcribe. Keep the Java namespace and Rust JNI names synchronized. The install ID is separate.
