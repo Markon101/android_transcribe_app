@@ -18,7 +18,7 @@ sha256sum /sdcard/Download/AstraVoice-S25-r3.apk
 
 ## Evidence
 
-Version 1.0.2-astra.3 (27), installed 23, io.github.markon101.transcribe with matching signer. APK SHA-256 60b31424a9eca6fc15508ca932046f32d74d89b2e86695fcfbbd37914d8be5ce. Verified workspace copy ../AstraVoice-S25-r3.apk. Shared storage copy blocked by session permissions. 40 unit tests passed. Mixed ABI draft excluded. Final ten ARM64 libraries passed dependency and alignment checks. ART required a read-only APK copy and reported engine 0.6.0 and the MOSS Q4 header via packaged Native.inspect. No model inference or benchmark run.
+Version 1.0.2-astra.3 (27), installed 23, io.github.markon101.transcribe with matching signer. APK SHA-256 60b31424a9eca6fc15508ca932046f32d74d89b2e86695fcfbbd37914d8be5ce. Verified workspace copy ../AstraVoice-S25-r3.apk. Shared Downloads copy verified by matching SHA-256 after explicit permission. Previous APK retained. 40 unit tests passed. Mixed ABI draft excluded. Final ten ARM64 libraries passed dependency and alignment checks. ART required a read-only APK copy and reported engine 0.6.0 and the MOSS Q4 header via packaged Native.inspect. No model inference or benchmark run.
 
 ## Device checks pending
 
