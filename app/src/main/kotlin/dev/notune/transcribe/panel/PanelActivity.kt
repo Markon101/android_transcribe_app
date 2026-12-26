@@ -9,11 +9,21 @@ import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -26,6 +36,7 @@ import dev.notune.transcribe.dictation.Dictation.State
 import dev.notune.transcribe.dictation.DictationService
 import dev.notune.transcribe.ui.AppTheme
 import dev.notune.transcribe.ui.MainActivity
+import dev.notune.transcribe.ui.ReviewSpelling
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -49,6 +60,7 @@ class PanelActivity : ComponentActivity() {
 
     private val session: Session by viewModels()
     private lateinit var answer: Answer
+    private val noState = MutableStateFlow<State?>(null)
 
     private val askForMicrophone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) begin() else session.missing.value = Missing.MICROPHONE
@@ -58,7 +70,7 @@ class PanelActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         answer = Answer(this)
-        answer.prepare(session.dictation.value?.state?.value)
+        answer.prepare(session.dictation.value?.state?.value?.takeUnless { it is Finished.Text && it.review != null })
 
         if (savedInstanceState != null && session.dictation.value == null && session.missing.value == null && hasMicrophone()) {
             // The system ended the app in between. Never start recording out of the blue.
@@ -71,7 +83,21 @@ class PanelActivity : ComponentActivity() {
             AppTheme {
                 val dictation by session.dictation.collectAsStateWithLifecycle()
                 val missing by session.missing.collectAsStateWithLifecycle()
-                Panel(
+                val state by (dictation?.state ?: noState).collectAsStateWithLifecycle()
+                val review = (state as? Finished.Text)?.review
+                if (review != null) {
+                    BackHandler { close() }
+                    Box(
+                        Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp),
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
+                        Surface(shape = MaterialTheme.shapes.large) {
+                            ReviewSpelling(review, {
+                                if (!session.settled) deliver(Finished.Text(review.resolve(it)))
+                            }, ::close)
+                        }
+                    }
+                } else Panel(
                     dictation = dictation,
                     missing = missing,
                     prompt = prompt,
@@ -114,14 +140,16 @@ class PanelActivity : ComponentActivity() {
                 val busy = state !is Finished
                 if (busy) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                answer.prepare(state)
                 if (state is Finished) DictationService.stop()
+                if (state is Finished.Text && state.review != null) return@collectLatest
+                answer.prepare(state)
                 if (state is Finished.Text) deliver(state)
             }
         }
     }
 
     private fun deliver(state: Finished.Text) {
+        answer.prepare(state)
         val copied = answer.copies && Clipboard.copy(this, state.text)
         if (!copied && !answer.canDeliver) app.pendingText.add(state.text)
         session.settled = true
@@ -158,8 +186,9 @@ class PanelActivity : ComponentActivity() {
         val state = session.dictation.value?.state?.value
         session.settled = true
         session.dictation.value?.cancel()
-        answer.prepare(state as? Finished)
-        answer.send(state as? Finished)
+        val response = (state as? Finished)?.takeUnless { it is Finished.Text && it.review != null }
+        answer.prepare(response)
+        answer.send(response)
         finish()
     }
 

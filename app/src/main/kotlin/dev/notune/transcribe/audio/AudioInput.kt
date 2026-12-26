@@ -84,7 +84,7 @@ class MicStream internal constructor(private val record: AudioRecord, options: M
     private val filter = MicFilter(options)
     private val stereo = if (options.source.stereo) StereoInput(options.mix) else null
 
-    private class StereoInput(mix: MicMix) {
+    private class StereoInput(val mix: MicMix) {
         val mixer = StereoMixer(mix)
         val resampler = Resampler(48000, Microphone.RATE)
         val interleaved = ShortArray(StereoMixer.FRAMES * 2)
@@ -132,7 +132,10 @@ class MicStream internal constructor(private val record: AudioRecord, options: M
             if (mics.isEmpty()) null else "${mics.size} active · $kind"
         }.getOrNull() else null
         val pair = stereo?.let { if (it.different) "Channels differ" else "Identical channels" }
-        return listOfNotNull("$source · ${record.sampleRate} Hz · ${record.channelCount} ch", mapping, pair).joinToString("\n")
+        val steering = stereo?.takeIf { it.mix == MicMix.ALIGN || it.mix == MicMix.STEADY }?.let {
+            "Delay changes during check · ${it.mixer.changes}"
+        }
+        return listOfNotNull("$source · ${record.sampleRate} Hz · ${record.channelCount} ch", mapping, pair, steering).joinToString("\n")
     }
 
     override fun close() = input.close()

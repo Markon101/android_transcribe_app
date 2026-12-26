@@ -10,9 +10,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
-import androidx.compose.foundation.indication
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,10 +74,12 @@ import dev.notune.transcribe.R
 import dev.notune.transcribe.dictation.Dictation
 import dev.notune.transcribe.dictation.Dictation.Finished
 import dev.notune.transcribe.dictation.Dictation.State
+import dev.notune.transcribe.dictation.SpellingReview
 import dev.notune.transcribe.keyboard.KeyboardState.Key
 import dev.notune.transcribe.ui.AppIcon
 import dev.notune.transcribe.ui.AppTheme
 import dev.notune.transcribe.ui.RecordButton
+import dev.notune.transcribe.ui.ReviewSpelling
 import dev.notune.transcribe.ui.Waveform
 import dev.notune.transcribe.ui.isAppDark
 import dev.notune.transcribe.ui.message
@@ -116,6 +118,7 @@ internal fun Keyboard(
     onInsertPending: () -> Unit,
     onDismissPending: () -> Unit,
     onFix: () -> Unit,
+    onReview: (SpellingReview, Boolean?) -> Unit,
 ) = AppTheme {
     val dictation by state.dictation.collectAsStateWithLifecycle()
     val now by (dictation?.state ?: idle).collectAsStateWithLifecycle()
@@ -124,6 +127,7 @@ internal fun Keyboard(
     val action by state.enterAction.collectAsStateWithLifecycle()
     val pointed by state.pointed.collectAsStateWithLifecycle()
     val leaving by state.leaving.collectAsStateWithLifecycle()
+    val review by state.review.collectAsStateWithLifecycle()
     val recording = now == State.Recording
     val busy = now == State.Transcribing
 
@@ -197,7 +201,10 @@ internal fun Keyboard(
                 Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
                 contentAlignment = Alignment.TopCenter,
             ) {
-                if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                val offer = review
+                if (offer != null) {
+                    ReviewSpelling(offer, { onReview(offer, it) }, { onReview(offer, null) })
+                } else if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
                     Row(
                         Modifier.widthIn(max = 900.dp).fillMaxWidth().padding(8.dp).height(statusHeight + 72.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -2,6 +2,7 @@ package dev.notune.transcribe.keyboard
 
 import android.view.KeyEvent
 import dev.notune.transcribe.dictation.Dictation
+import dev.notune.transcribe.dictation.SpellingReview
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** What the keyboard shows. */
@@ -10,6 +11,7 @@ class KeyboardState {
 
     enum class Key { OFFER, CANCEL, RECORD, BACKSPACE, SWITCH, SPACE, ENTER }
 
+    val review = MutableStateFlow<SpellingReview?>(null)
     val dictation = MutableStateFlow<Dictation?>(null)
     val pending = MutableStateFlow<String?>(null)
     val missing = MutableStateFlow<Missing?>(null)

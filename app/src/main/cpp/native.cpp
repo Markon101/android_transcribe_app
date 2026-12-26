@@ -248,12 +248,12 @@ JNI(void, close)(JNIEnv *, jobject, jlong handle) {
 
 // Returns the text, also for an incomplete result (see the status).
 JNI(jbyteArray, run)(JNIEnv * env, jobject, jlong handle, jlong number, jfloatArray pcm, jint count,
-                     jstring language, jstring translate_to, jintArray status_out, jdouble offset) {
+                     jstring language, jstring translate_to, jintArray status_out, jdouble offset, jboolean retry) {
     Recognizer & r = *recognizer(handle);
     r.current.store(number);
     const std::vector<float> samples = to_samples(env, pcm, count);
     if (!r.model) {
-        const char *text = should_abort(&r) ? nullptr : r.moss.run(samples.data(), count, offset);
+        const char *text = should_abort(&r) ? nullptr : r.moss.run(samples.data(), count, offset, retry == JNI_TRUE);
         if (text && env->GetArrayLength(status_out) >= 4) {
             auto *c = r.moss.counts;
             jint stats[] = {jint(c[0]), jint(c[1]), jint(c[2])};

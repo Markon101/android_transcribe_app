@@ -21,7 +21,7 @@ internal object Native {
     external fun close(handle: Long)
     external fun run(
         handle: Long, number: Long, pcm: FloatArray, count: Int,
-        language: String?, translateTo: String?, status: IntArray, offset: Double = -1.0,
+        language: String?, translateTo: String?, status: IntArray, offset: Double = -1.0, retry: Boolean = false,
     ): ByteArray
     external fun cancel(handle: Long, number: Long)
 

@@ -42,6 +42,10 @@ class Settings(context: Context) {
     val micLowCut = switch("mic_low_cut", false)
     fun micOptions() = MicOptions(micSource.value, micMix.value, micLowCut.value, micGain.value)
 
+    val mossRetry = switch("moss_retry_empty", false)
+    val reviewWords = switch("review_words", false)
+    val dictionary = Value({ getString("dictionary", null).orEmpty() }, { putString("dictionary", it) })
+
     val recordOnOpen = switch("record_on_open", false)
     val hexagon = switch("astra_hexagon", true)
     val stopAfterPause = switch("stop_after_pause", false)

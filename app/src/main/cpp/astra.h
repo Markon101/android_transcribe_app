@@ -20,7 +20,7 @@ static jobjectArray moss_info(JNIEnv *env) {
 struct Astra {
     void *session = nullptr;
     void (*close)(void *) = nullptr;
-    const char *(*invoke)(void *, const float *, int, double, uint64_t *) = nullptr;
+    const char *(*invoke)(void *, const float *, int, double, uint64_t *, bool) = nullptr;
     bool accelerated = false;
     std::string path;
     int threads = 0;
@@ -39,20 +39,22 @@ struct Astra {
         if (!lib) return false;
         auto open = reinterpret_cast<void *(*)(const char *, int)>(dlsym(lib, "astra_open"));
         close = reinterpret_cast<decltype(close)>(dlsym(lib, "astra_close"));
-        invoke = reinterpret_cast<decltype(invoke)>(dlsym(lib, "astra_run_v2"));
+        invoke = reinterpret_cast<decltype(invoke)>(dlsym(lib, "astra_run_v3"));
         accelerated = htp;
         if (open && close && invoke) session = open(path.c_str(), threads);
         return session != nullptr;
     }
 
     uint64_t counts[3]{};
-    const char *run(const float *pcm, int count, double offset) {
+    const char *run(const float *pcm, int count, double offset, bool retry) {
         memset(counts, 0, sizeof counts);
-        auto text = session ? invoke(session, pcm, count, offset, counts) : nullptr;
+        auto text = session ? invoke(session, pcm, count, offset, counts, retry) : nullptr;
         if (!text && accelerated) {
             LOG(ANDROID_LOG_WARN, "MOSS retrying on CPU");
-            if (load(false)) text = invoke(session, pcm, count, offset, counts);
+            if (load(false)) text = invoke(session, pcm, count, offset, counts, false);
         }
-        return text;
+        // Empty parsed output after actual graph work remains retryable by the
+        // caller. It does not indicate a hardware fault or justify a CPU reload.
+        return text && !*text && counts[0] ? nullptr : text;
     }
 };

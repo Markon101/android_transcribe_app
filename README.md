@@ -1,6 +1,12 @@
-# Astra Voice r4 · S25
+# Astra Voice r5 · S25
 
-Use [the local handoff](plans/HANDOFF.md) for the private Termux build. The original upstream documentation follows.
+See the [build and verification notes](plans/HANDOFF.md) for this source fork. The private S25 runtime, signing material and APK are excluded.
+
+- **Settings → Personal dictionary** lets you review spellings before insertion. Save one name per line or a phrase such as `see plus plus = C++`. Try an example before enabling it.
+- **Settings → Microphone → Stereo mic → Steady alignment** holds the estimated delay during quiet pauses. It is experimental. Automatic remains the default.
+- MOSS can recover a single timestamped sentence missing its speaker tag. **Retry missing MOSS dictation** adds one optional padded pass when decoding yields no usable segment.
+
+The original upstream documentation follows. Its release links and builds refer to Offline Voice Input.
 
 # Offline Voice Input
 

@@ -41,6 +41,7 @@ class Dictation(
         /** Give up when nobody says anything for this long. */
         val giveUpAfter: Float? = null,
         val languageHint: String? = null,
+        val dictionary: String = "",
     )
 
     enum class Problem { MICROPHONE, MICROPHONE_SILENT, NO_MODEL, MODEL, RECOGNITION }
@@ -51,7 +52,7 @@ class Dictation(
     }
 
     sealed interface Finished : State {
-        data class Text(val text: String) : Finished
+        data class Text(val text: String, val review: SpellingReview? = null) : Finished
         data object Nothing : Finished
         data object Cancelled : Finished
 
@@ -203,7 +204,7 @@ class Dictation(
         finish(
             when {
                 problem != null -> Finished.Failed(problem, canRetry = unfinished.isNotEmpty())
-                text.isNotEmpty() -> Finished.Text(text)
+                text.isNotEmpty() -> Finished.Text(text, PersonalDictionary.review(text, options.dictionary))
                 inputProblem != null -> Finished.Failed(inputProblem!!, canRetry = false)
                 silent -> Finished.Failed(Problem.MICROPHONE_SILENT, canRetry = false)
                 else -> Finished.Nothing

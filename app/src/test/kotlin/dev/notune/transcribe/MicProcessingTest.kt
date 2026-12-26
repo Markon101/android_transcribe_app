@@ -65,6 +65,25 @@ class MicProcessingTest {
         }
     }
 
+    @Test fun steadyDirectionSurvivesQuietPauses() {
+        val random = Random(98)
+        val mixer = StereoMixer(MicMix.STEADY)
+        fun blocks(lag: Int, amplitude: Int) {
+            repeat(12) {
+                val signal = ShortArray(1100) { random.nextInt(-amplitude, amplitude).toShort() }
+                val output = mixer.process(ShortArray(1920) { signal[30+it/2+if (it%2==0) 0 else lag] })
+                assertTrue(output.any { sample -> sample != 0f })
+            }
+        }
+        blocks(-11, 8000)
+        assertEquals(-11, mixer.lag)
+        blocks(13, 18)
+        assertEquals(-11, mixer.lag)
+        blocks(13, 8000)
+        assertEquals(13, mixer.lag)
+        assertEquals(2, mixer.changes)
+    }
+
     @Test fun resamplerRejectsUltrasonicAliasAndPreservesLength() {
         val mixer = StereoMixer(MicMix.AVERAGE)
         val resampler = Resampler(48000, 16000)

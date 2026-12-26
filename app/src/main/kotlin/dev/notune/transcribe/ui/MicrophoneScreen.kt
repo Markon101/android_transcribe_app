@@ -85,6 +85,8 @@ internal fun MicrophoneScreen(activity: MainActivity) {
                     Choice("Average", "Blend both channels equally.", mix == MicMix.AVERAGE) { settings.micMix.value = MicMix.AVERAGE }
                     Choice("Align and mix · experimental", "Estimate the time difference before blending. Try Average if speech sounds unstable.",
                         mix == MicMix.ALIGN) { settings.micMix.value = MicMix.ALIGN }
+                    Choice("Steady alignment · experimental", "Hold direction during quiet pauses. Start with a short pause for a better noise estimate.",
+                        mix == MicMix.STEADY) { settings.micMix.value = MicMix.STEADY }
                     Choice("First channel", null, mix == MicMix.FIRST) { settings.micMix.value = MicMix.FIRST }
                     Choice("Second channel", null, mix == MicMix.SECOND) { settings.micMix.value = MicMix.SECOND }
                 }

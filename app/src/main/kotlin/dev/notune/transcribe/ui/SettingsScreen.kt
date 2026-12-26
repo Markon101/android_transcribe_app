@@ -38,12 +38,18 @@ fun SettingsScreen(activity: MainActivity) {
             SectionTitle(stringResource(R.string.settings_recording))
             val source by settings.micSource.flow.collectAsStateWithLifecycle()
             ListRow("Microphone", supporting = source.title(), icon = R.drawable.ic_mic, onClick = { activity.open(MainActivity.SCREEN_MICROPHONE) })
+            SwitchRow("Retry missing MOSS dictation", "If no usable segment remains, retry once with extra silence. This may take longer.", null, settings.mossRetry)
             SwitchRow("MOSS · Hexagon", "Try the S25 NPU when loading MOSS. Restart Astra Voice after changing this setting.", null, settings.hexagon)
             SwitchRow(stringResource(R.string.stop_after_pause), stringResource(R.string.stop_after_pause_text), null, settings.stopAfterPause)
             SwitchRow(stringResource(R.string.pause_other_audio), stringResource(R.string.pause_other_audio_text), null, settings.pauseOtherAudio)
         }
         SectionCard {
             SectionTitle(stringResource(R.string.voice_keyboard))
+            val dictionary by settings.dictionary.flow.collectAsStateWithLifecycle()
+            val enabled by settings.reviewWords.flow.collectAsStateWithLifecycle()
+            val count = dictionary.lineSequence().count { it.isNotBlank() }
+            val detail = if (enabled && count > 0) "Review spellings · $count saved" else "Add names and terms for optional spelling review"
+            ListRow("Personal dictionary", supporting = detail, onClick = { activity.open(MainActivity.SCREEN_DICTIONARY) })
             SwitchRow(stringResource(R.string.record_on_open), stringResource(R.string.record_on_open_text), null, settings.recordOnOpen)
             SwitchRow(stringResource(R.string.record_when_hidden), stringResource(R.string.record_when_hidden_text), null, settings.recordWhenHidden)
             SwitchRow(stringResource(R.string.select_inserted), stringResource(R.string.select_inserted_text), null, settings.selectInsertedText)

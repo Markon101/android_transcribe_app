@@ -9,6 +9,8 @@ import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.SystemClock
+import android.text.InputType
+import dev.notune.transcribe.dictation.SpellingReview
 import android.provider.Settings
 import android.view.KeyEvent
 import android.view.View
@@ -41,6 +43,8 @@ open class VoiceKeyboard : InputMethodService() {
 
     private var shown = false
     private var field = 0  // counts up whenever another text field gets the focus
+    private var reviewField = -1
+    private var reviewThenSwitch = false
     private var watching: Job? = null
 
     override fun onCreate() {
@@ -65,6 +69,7 @@ open class VoiceKeyboard : InputMethodService() {
                 onInsertPending = ::insertPending,
                 onDismissPending = { app.pendingText.take() },
                 onFix = ::openApp,
+                onReview = ::decideSpelling,
             )
         }
     }
@@ -81,6 +86,7 @@ open class VoiceKeyboard : InputMethodService() {
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         if (!restarting) {
+            preserveReview()
             field++
             editor.onNewField()
         }
@@ -116,6 +122,7 @@ open class VoiceKeyboard : InputMethodService() {
         host.visible = false
         if (!shown) return
         shown = false
+        preserveReview()
         keys.release()
         keys.leaving.value = null  // the text could not be inserted now, so stay to offer it
         editor.endSlide(delete = false)
@@ -130,7 +137,7 @@ open class VoiceKeyboard : InputMethodService() {
     }
 
     private fun onRecord() {
-        if (keys.leaving.value != null) return
+        if (keys.leaving.value != null || keys.review.value != null) return
         val dictation = keys.dictation.value
         when (val state = dictation?.state?.value) {
             State.Recording -> dictation.stop()
@@ -173,6 +180,12 @@ open class VoiceKeyboard : InputMethodService() {
             when (result) {
                 is Finished.Text -> {
                     val sameField = shown && field == target
+                    if (sameField && result.review != null && canReview() && !isTelevision()) {
+                        reviewField = target
+                        reviewThenSwitch = leaving
+                        keys.review.value = result.review
+                        return@launch
+                    }
                     // The other keyboard would replace a selected text with the first letter typed.
                     val select = app.settings.selectInsertedText.value && !leaving
                     if (!sameField || !editor.insert(result.text, select)) {
@@ -185,6 +198,37 @@ open class VoiceKeyboard : InputMethodService() {
                 Finished.Cancelled, is Finished.Failed -> Unit
             }
         }
+    }
+
+    private fun canReview(): Boolean {
+        val info = currentInputEditorInfo ?: return false
+        if (info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0) return false
+        if (info.inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
+        return when (info.inputType and InputType.TYPE_MASK_VARIATION) {
+            InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD -> false
+            else -> app.settings.reviewWords.value
+        }
+    }
+
+    private fun preserveReview() {
+        val review = keys.review.value ?: return
+        keys.review.value = null
+        app.pendingText.add(review.original)
+    }
+
+    private fun decideSpelling(review: SpellingReview, choice: Boolean?) {
+        if (keys.review.value !== review) return
+        keys.review.value = null
+        if (choice == null) return
+        if (!shown || reviewField != field || !canReview()) {
+            app.pendingText.add(review.original)
+            return
+        }
+        val text = review.resolve(choice)
+        if (!editor.insert(text, app.settings.selectInsertedText.value && !reviewThenSwitch)) {
+            app.pendingText.add(text)
+        } else if (reviewThenSwitch) switchAway()
     }
 
     private fun onDictationOver() {
@@ -281,6 +325,7 @@ open class VoiceKeyboard : InputMethodService() {
     }
 
     override fun onDestroy() {
+        preserveReview()
         // The text of a running dictation is kept, wherever the keyboard goes.
         val dictation = keys.dictation.value
         if (dictation != null && watching?.isActive == true) {

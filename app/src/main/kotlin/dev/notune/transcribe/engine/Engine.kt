@@ -100,7 +100,8 @@ class Engine(
                 cancelRun(number)
             }
             try {
-                Native.run(model.handle, number, audio, audio.size, language, if (translate) "en" else null, status, offset)
+                Native.run(model.handle, number, audio, audio.size, language, if (translate) "en" else null, status, offset,
+                    retry = priority == Priority.DICTATION && settings.mossRetry.value)
                     .toString(Charsets.UTF_8).trim()
             } finally {
                 watchdog.cancel()

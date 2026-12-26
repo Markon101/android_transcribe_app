@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
                         states.SaveableStateProvider(screen) {
                             when (screen) {
                                 SCREEN_MODELS -> ModelsScreen(this@MainActivity)
+                                SCREEN_DICTIONARY -> DictionaryScreen(this@MainActivity)
                                 SCREEN_SETTINGS -> SettingsScreen(this@MainActivity)
                                 SCREEN_MICROPHONE -> MicrophoneScreen(this@MainActivity)
                                 SCREEN_HELP -> HelpScreen(this@MainActivity)
@@ -174,6 +175,7 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_ASK_MICROPHONE = "microphone"
         const val SCREEN_HOME = "home"
         const val SCREEN_MODELS = "models"
+        const val SCREEN_DICTIONARY = "dictionary"
         const val SCREEN_SETTINGS = "settings"
         const val SCREEN_MICROPHONE = "microphone"
         const val SCREEN_HELP = "help"
