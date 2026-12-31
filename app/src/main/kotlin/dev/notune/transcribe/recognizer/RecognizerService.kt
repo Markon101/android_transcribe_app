@@ -24,6 +24,7 @@ import dev.notune.transcribe.dictation.Dictation
 import dev.notune.transcribe.dictation.Dictation.Finished
 import dev.notune.transcribe.dictation.Dictation.Problem
 import dev.notune.transcribe.dictation.Dictation.State
+import dev.notune.transcribe.dictation.StreamMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -55,14 +56,16 @@ open class RecognizerService : RecognitionService() {
             tell { callback.error(error) }
             return
         }
+        val partial = intent.getBooleanExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
         val options = Dictation.Options(
             stopAfterSilence = silence(intent),
             giveUpAfter = GIVE_UP_SECONDS,
             languageHint = intent.getStringExtra(RecognizerIntent.EXTRA_LANGUAGE),
+            streamMode = if (partial) app.settings.streamMode.value else StreamMode.OFF,
         )
         val started = app.dictations.start(external ?: app.dictations.microphone(contextFor(callback)), options)
         dictation = started
-        reporting = scope.launch { report(started, callback, intent.getBooleanExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)) }
+        reporting = scope.launch { report(started, callback, partial) }
     }
 
     private suspend fun report(dictation: Dictation, callback: Callback, partial: Boolean) {

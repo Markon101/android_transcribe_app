@@ -1,3 +1,19 @@
+# Astra Voice · r7 integration review · 2026-12-31
+
+This branch builds r7 with the fixes from main. The installed app and
+this review build share version code 31 and have different APK hashes.
+See the [verification table](#follow-up-verification-and-r7-reconciliation).
+The r5 build and downgrade warning below refer to main.
+
+The streaming source and seven streaming tests were copied from the
+local research checkout based on `3569cc3`. Live text defaults to Off.
+Hybrid shows previews and commits clauses at pauses. Pause mode skips
+preview passes. Before release, test both modes, editor focus changes
+and cancellation on an isolated device. Rebuild with a new version code
+for any future release.
+
+---
+
 # Astra Voice · r5 source review · 2026-12-31
 
 **The installed phone is ahead of GitHub.** PackageManager and AAPT2 showed

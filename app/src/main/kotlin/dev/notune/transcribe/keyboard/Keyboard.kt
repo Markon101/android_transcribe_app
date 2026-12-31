@@ -128,6 +128,7 @@ internal fun Keyboard(
     val pointed by state.pointed.collectAsStateWithLifecycle()
     val leaving by state.leaving.collectAsStateWithLifecycle()
     val review by state.review.collectAsStateWithLifecycle()
+    val streamDraft by state.streamDraft.collectAsStateWithLifecycle()
     val recording = now == State.Recording
     val busy = now == State.Transcribing
 
@@ -171,7 +172,7 @@ internal fun Keyboard(
 
     @Composable
     fun Status(modifier: Modifier) = StatusLine(
-        dictation, now, leaving != null, pending, missing, highlighted = pointed == Key.OFFER, onInsertPending, onDismissPending, onFix, modifier,
+        dictation, now, streamDraft, leaving != null, pending, missing, highlighted = pointed == Key.OFFER, onInsertPending, onDismissPending, onFix, modifier,
     )
 
     @Composable
@@ -255,6 +256,7 @@ internal fun Keyboard(
 private fun StatusLine(
     dictation: Dictation?,
     now: State?,
+    streamDraft: String,
     leaving: Boolean,
     pending: String?,
     missing: KeyboardState.Missing?,
@@ -265,6 +267,17 @@ private fun StatusLine(
     modifier: Modifier,
 ) = Box(modifier.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
     when {
+        now == State.Recording && dictation != null && streamDraft.isNotEmpty() -> {
+            val shown = if (streamDraft.length > 96) "…" + streamDraft.takeLast(95) else streamDraft
+            Text(
+                shown,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         now == State.Recording && dictation != null -> Waveform(dictation.level, active = true, Modifier.widthIn(max = 420.dp).fillMaxSize())
         now == State.Transcribing -> Message(stringResource(if (leaving) R.string.state_leaving else R.string.state_transcribing))
         pending != null -> Offer(

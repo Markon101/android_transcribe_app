@@ -20,7 +20,21 @@ internal class Editor(private val service: InputMethodService) {
     /** Whether the field has told that selection. Browsers first tell where the cursor was before it. */
     private var ownSelectionSeen = false
 
-    fun onSelectionChanged(start: Int, end: Int) {
+    /** Active live-streaming composing draft state. */
+    private var composingLength = 0
+    private var composingSeen = false
+    private var streamPrefixBefore: String? = null
+    private var streamSuffixAfter: String? = null
+
+    fun onSelectionChanged(start: Int, end: Int, candidatesStart: Int = -1, candidatesEnd: Int = -1) {
+        if (composingLength > 0) {
+            if (candidatesStart >= 0 && candidatesEnd > candidatesStart) {
+                composingSeen = true
+            } else if (composingSeen) {
+                // Editor dropped or finalized composing externally (e.g. user tapped elsewhere).
+                resetStreamState()
+            }
+        }
         val own = ownSelection ?: return
         if (own.first == start && own.last == end) {
             ownSelectionSeen = true
@@ -32,6 +46,81 @@ internal class Editor(private val service: InputMethodService) {
     fun onNewField() {
         ownSelection = null
         slide = null
+        resetStreamState()
+    }
+
+    private fun resetStreamState() {
+        composingLength = 0
+        composingSeen = false
+        streamPrefixBefore = null
+        streamSuffixAfter = null
+    }
+
+    /** Shows or updates an underlined live draft in fields that support composing text. */
+    fun setStreamDraft(draft: String): Boolean {
+        if (!supportsComposing(service.currentInputEditorInfo)) return false
+        val connection = service.currentInputConnection ?: return false
+        if (draft.isEmpty()) {
+            clearStreamDraft()
+            return true
+        }
+        connection.beginBatchEdit()
+        try {
+            if (composingLength == 0) {
+                releaseSelection()
+                connection.finishComposingText()
+                streamPrefixBefore = connection.getTextBeforeCursor(64, 0)?.toString()
+                streamSuffixAfter = connection.getTextAfterCursor(16, 0)?.toString()
+                composingSeen = false
+            }
+            val fitted = TextJoiner.fit(streamPrefixBefore, draft, streamSuffixAfter)
+            if (!connection.setComposingText(fitted, 1)) {
+                resetStreamState()
+                return false
+            }
+            composingLength = fitted.length
+            return true
+        } finally {
+            connection.endBatchEdit()
+        }
+    }
+
+    /** Atomically replaces any active live draft with finalized [chunk], or inserts at cursor. */
+    fun commitStreamChunk(chunk: String): Boolean {
+        val connection = service.currentInputConnection ?: return false
+        connection.beginBatchEdit()
+        try {
+            val before: CharSequence?
+            val after: CharSequence?
+            if (composingLength > 0) {
+                before = streamPrefixBefore
+                after = streamSuffixAfter
+            } else {
+                releaseSelection()
+                connection.finishComposingText()
+                before = connection.getTextBeforeCursor(64, 0)
+                after = connection.getTextAfterCursor(16, 0)
+            }
+            val fitted = TextJoiner.fit(before, chunk, after)
+            resetStreamState()
+            return connection.commitText(fitted, 1)
+        } finally {
+            connection.endBatchEdit()
+        }
+    }
+
+    /** Removes any active live draft without leaving stray characters in the field. */
+    fun clearStreamDraft() {
+        if (composingLength == 0) return
+        val connection = service.currentInputConnection
+        resetStreamState()
+        if (connection == null) return
+        connection.beginBatchEdit()
+        try {
+            connection.commitText("", 1)
+        } finally {
+            connection.endBatchEdit()
+        }
     }
 
     /** Inserts dictated [text] with fitting spaces. Returns false when there is no field to take it. */
@@ -40,6 +129,7 @@ internal class Editor(private val service: InputMethodService) {
         connection.beginBatchEdit()
         try {
             releaseSelection()
+            resetStreamState()
             connection.finishComposingText()
             val fitted = TextJoiner.fit(connection.getTextBeforeCursor(64, 0), text, connection.getTextAfterCursor(16, 0))
             if (!connection.commitText(fitted, 1)) return false
@@ -72,19 +162,27 @@ internal class Editor(private val service: InputMethodService) {
 
     fun space() {
         releaseSelection()
-        service.currentInputConnection?.commitText(" ", 1)
+        resetStreamState()
+        val connection = service.currentInputConnection ?: return
+        connection.finishComposingText()
+        connection.commitText(" ", 1)
     }
 
     /** Deletes the selection or one character, just like the key of a real keyboard. */
     fun backspace() {
         endSlide(delete = false)
         ownSelection = null
+        if (composingLength > 0) {
+            clearStreamDraft()
+            return
+        }
         service.sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
     }
 
     /** A finger begins to slide. Until it is lifted, it works on the text as it is now. */
     fun beginSlide() {
         slide = null
+        resetStreamState()
         val connection = service.currentInputConnection ?: return
         connection.finishComposingText()
         val before = connection.getTextBeforeCursor(SLIDE_REACH, 0)?.toString() ?: return
@@ -143,7 +241,9 @@ internal class Editor(private val service: InputMethodService) {
     /** Sends, searches or goes on where the field expects it, and starts a new line elsewhere. */
     fun enter() {
         releaseSelection()
+        resetStreamState()
         val connection = service.currentInputConnection ?: return
+        connection.finishComposingText()
         val info = service.currentInputEditorInfo
         when (val action = enterAction(info)) {
             null -> if (info != null && info.inputType == InputType.TYPE_NULL) {
@@ -158,6 +258,19 @@ internal class Editor(private val service: InputMethodService) {
     companion object {
         /** Characters on each side of the cursor. No finger slides farther in one go. */
         private const val SLIDE_REACH = 4000
+
+        /** True when [info] describes a regular text field where composing spans are safe. */
+        internal fun supportsComposing(info: EditorInfo?): Boolean {
+            if (info == null) return false
+            if (info.inputType == InputType.TYPE_NULL) return false
+            if (info.inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
+            return when (info.inputType and InputType.TYPE_MASK_VARIATION) {
+                InputType.TYPE_TEXT_VARIATION_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD -> false
+                else -> true
+            }
+        }
 
         /** The action behind the enter key, or null for a new line. */
         fun enterAction(info: EditorInfo?): Int? {

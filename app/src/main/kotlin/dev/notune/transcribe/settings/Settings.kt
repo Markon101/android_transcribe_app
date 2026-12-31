@@ -6,6 +6,7 @@ import androidx.core.content.edit
 import dev.notune.transcribe.audio.MicMix
 import dev.notune.transcribe.audio.MicOptions
 import dev.notune.transcribe.audio.MicSource
+import dev.notune.transcribe.dictation.StreamMode
 import dev.notune.transcribe.engine.LanguageChoice
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -54,6 +55,10 @@ class Settings(context: Context) {
     val mossRetry = switch("moss_retry_empty", false)
     val reviewWords = switch("review_words", false)
     val dictionary = value({ getString("dictionary", null).orEmpty() }, { putString("dictionary", it) })
+    val streamMode = value(
+        { StreamMode.entries.firstOrNull { it.name == getString("stream_mode", null) } ?: StreamMode.OFF },
+        { putString("stream_mode", it.name) },
+    )
 
     val recordOnOpen = switch("record_on_open", false)
     val hexagon = switch("astra_hexagon", true)

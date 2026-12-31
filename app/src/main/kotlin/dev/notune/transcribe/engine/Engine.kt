@@ -87,7 +87,14 @@ class Engine(
      *
      * [languageHint] is the language the asking app expects, if it said so.
      */
-    suspend fun transcribe(pcm: FloatArray, priority: Priority, languageHint: String? = null, offset: Double = -1.0, placement: ((String) -> Unit)? = null): String {
+    suspend fun transcribe(
+        pcm: FloatArray,
+        priority: Priority,
+        languageHint: String? = null,
+        offset: Double = -1.0,
+        placement: ((String) -> Unit)? = null,
+        allowRetry: Boolean = priority == Priority.DICTATION,
+    ): String {
         val audio = if (pcm.size < SAMPLE_RATE) pcm.copyOf(SAMPLE_RATE) else pcm
         val status = IntArray(4)
         val text = turn(priority) { number ->
@@ -101,7 +108,7 @@ class Engine(
             }
             try {
                 Native.run(model.handle, number, audio, audio.size, language, if (translate) "en" else null, status, offset,
-                    retry = priority == Priority.DICTATION && settings.mossRetry.value)
+                    retry = allowRetry && settings.mossRetry.value)
                     .toString(Charsets.UTF_8).trim()
             } finally {
                 watchdog.cancel()
@@ -114,8 +121,8 @@ class Engine(
             Native.TRUNCATED, Native.REPETITION -> {
                 if (audio.size < 4 * SAMPLE_RATE) return text
                 val cut = quietestPoint(audio)
-                val first = transcribe(audio.copyOfRange(0, cut), priority, languageHint)
-                TextJoiner.join(listOf(first, transcribe(audio.copyOfRange(cut, audio.size), priority, languageHint)))
+                val first = transcribe(audio.copyOfRange(0, cut), priority, languageHint, allowRetry = allowRetry)
+                TextJoiner.join(listOf(first, transcribe(audio.copyOfRange(cut, audio.size), priority, languageHint, allowRetry = allowRetry)))
             }
             else -> throw EngineException(EngineException.Reason.FAILED, Native.statusText(status[0]))
         }
@@ -226,13 +233,13 @@ class Engine(
     private var streaming = false
 
     /** Recognizes speech while it is spoken. Any call may throw [Lost]; then open a new one. */
-    inner class LiveStream internal constructor(private val openedIn: Int) {
+    inner class LiveStream internal constructor(private val openedIn: Int, private val priority: Priority) {
         /** Feeds audio and returns everything that is final so far. */
         suspend fun feed(pcm: FloatArray): String = step { handle, number -> Native.streamFeed(handle, number, pcm, pcm.size) }
 
         suspend fun finish(): String = step(Native::streamFinish)
 
-        private suspend fun step(work: (Long, Long) -> Int): String = turn(Priority.SUBTITLES) { number ->
+        private suspend fun step(work: (Long, Long) -> Int): String = turn(priority) { number ->
             val model = loaded
             if (model == null || generation != openedIn || models.selected()?.id != model.model.id) throw Lost()
             if (work(model.handle, number) != Native.OK) throw Lost()
@@ -243,15 +250,15 @@ class Engine(
     class Lost : Exception()
 
     /** Null when the selected model has no live mode. */
-    suspend fun openStream(): LiveStream? {
-        val opened = turn(Priority.SUBTITLES) { number ->
+    suspend fun openStream(priority: Priority = Priority.SUBTITLES, languageHint: String? = null): LiveStream? {
+        val opened = turn(priority) { number ->
             val model = ensureLoaded()
-            val language = LanguageChoice.resolve(model.info, settings.language.value, phoneLanguages())
+            val language = LanguageChoice.resolve(model.info, settings.language.value, listOfNotNull(languageHint) + phoneLanguages())
             val translate = settings.translate.value && model.info.translates
             streaming = model.info.streams && !translate && Native.streamBegin(model.handle, number, language) == Native.OK
             if (streaming) generation else -1
         }
-        return if (opened >= 0) LiveStream(opened) else null
+        return if (opened >= 0) LiveStream(opened, priority) else null
     }
 
     fun closeStream() {

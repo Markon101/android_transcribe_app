@@ -13,6 +13,7 @@ class KeyboardState {
 
     val review = MutableStateFlow<SpellingReview?>(null)
     val dictation = MutableStateFlow<Dictation?>(null)
+    val streamDraft = MutableStateFlow("")
     val pending = MutableStateFlow<String?>(null)
     val missing = MutableStateFlow<Missing?>(null)
     val enterAction = MutableStateFlow<Int?>(null)

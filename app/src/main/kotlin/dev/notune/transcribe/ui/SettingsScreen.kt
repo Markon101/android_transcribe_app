@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.notune.transcribe.R
 import dev.notune.transcribe.app
+import dev.notune.transcribe.dictation.StreamMode
 import dev.notune.transcribe.settings.Settings
 import kotlin.math.roundToInt
 
@@ -53,6 +54,27 @@ fun SettingsScreen(activity: MainActivity) {
             SwitchRow(stringResource(R.string.record_on_open), stringResource(R.string.record_on_open_text), null, settings.recordOnOpen)
             SwitchRow(stringResource(R.string.record_when_hidden), stringResource(R.string.record_when_hidden_text), null, settings.recordWhenHidden)
             SwitchRow(stringResource(R.string.select_inserted), stringResource(R.string.select_inserted_text), null, settings.selectInsertedText)
+        }
+        SectionCard {
+            SectionTitle("Live text streaming")
+            val streamMode by settings.streamMode.flow.collectAsStateWithLifecycle()
+            Column(Modifier.selectableGroup().padding(horizontal = 20.dp)) {
+                Choice(
+                    "Off",
+                    "Insert text after recording ends.",
+                    streamMode == StreamMode.OFF,
+                ) { settings.streamMode.value = StreamMode.OFF }
+                Choice(
+                    "Live preview + pause commit",
+                    "Stream underlined drafts while speaking and commit at short pauses. Works on all models; spelling review stays off while streaming.",
+                    streamMode == StreamMode.HYBRID,
+                ) { settings.streamMode.value = StreamMode.HYBRID }
+                Choice(
+                    "Pause commits only",
+                    "Commit each spoken phrase after a short pause without mid-sentence previews. Lower heat and battery on MOSS.",
+                    streamMode == StreamMode.PAUSE,
+                ) { settings.streamMode.value = StreamMode.PAUSE }
+            }
         }
         SectionCard {
             SectionTitle(stringResource(R.string.subtitles))

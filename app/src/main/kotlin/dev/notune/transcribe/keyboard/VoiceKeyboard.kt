@@ -23,6 +23,7 @@ import dev.notune.transcribe.dictation.Dictation
 import dev.notune.transcribe.dictation.Dictation.Finished
 import dev.notune.transcribe.dictation.Dictation.State
 import dev.notune.transcribe.dictation.DictationService
+import dev.notune.transcribe.engine.TextJoiner
 import dev.notune.transcribe.ui.MainActivity
 import dev.notune.transcribe.ui.ServiceView
 import kotlinx.coroutines.CoroutineScope
@@ -45,6 +46,8 @@ open class VoiceKeyboard : InputMethodService() {
     private var field = 0  // counts up whenever another text field gets the focus
     private var reviewField = -1
     private var reviewThenSwitch = false
+    private var streamedDictation: Dictation? = null
+    private var committedChunks = 0
     private var watching: Job? = null
 
     override fun onCreate() {
@@ -87,6 +90,7 @@ open class VoiceKeyboard : InputMethodService() {
         super.onStartInput(attribute, restarting)
         if (!restarting) {
             preserveReview()
+            keys.streamDraft.value = ""
             field++
             editor.onNewField()
         }
@@ -101,7 +105,7 @@ open class VoiceKeyboard : InputMethodService() {
         oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-        editor.onSelectionChanged(newSelStart, newSelEnd)
+        editor.onSelectionChanged(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
     }
 
     override fun onWindowShown() {
@@ -123,6 +127,8 @@ open class VoiceKeyboard : InputMethodService() {
         if (!shown) return
         shown = false
         preserveReview()
+        editor.clearStreamDraft()
+        keys.streamDraft.value = ""
         keys.release()
         keys.leaving.value = null  // the text could not be inserted now, so stay to offer it
         editor.endSlide(delete = false)
@@ -169,8 +175,60 @@ open class VoiceKeyboard : InputMethodService() {
     /** Waits for the text and puts it into the field in which the dictation began. */
     private fun watch(dictation: Dictation) {
         val target = field
+        if (dictation !== streamedDictation) {
+            streamedDictation = dictation
+            committedChunks = 0
+        }
         watching?.cancel()
         watching = scope.launch {
+            if (dictation.streaming) {
+                val uncommitted = mutableListOf<String>()
+                val liveJob = launch {
+                    dictation.liveText.collect { live ->
+                        val sameField = shown && field == target
+                        while (committedChunks < live.chunks.size) {
+                            val chunk = live.chunks[committedChunks++]
+                            if (sameField && editor.commitStreamChunk(chunk)) {
+                                keys.streamDraft.value = ""
+                            } else {
+                                uncommitted += chunk
+                            }
+                        }
+                        if (live.draft.isEmpty()) {
+                            if (sameField) editor.clearStreamDraft()
+                            keys.streamDraft.value = ""
+                        } else if (sameField && editor.setStreamDraft(live.draft)) {
+                            keys.streamDraft.value = ""
+                        } else if (sameField) {
+                            keys.streamDraft.value = live.draft
+                        } else {
+                            keys.streamDraft.value = ""
+                        }
+                    }
+                }
+                val result = dictation.await()
+                liveJob.cancel()
+                keys.streamDraft.value = ""
+                if (shown && field == target) editor.clearStreamDraft()
+                keys.leaving.value?.let { delay(it + DOUBLE_TAP - SystemClock.uptimeMillis()) }
+                onDictationOver()
+                val leaving = keys.leaving.value != null
+                keys.leaving.value = null
+                val sameField = shown && field == target
+                val allChunks = dictation.liveText.value.chunks
+                while (committedChunks < allChunks.size) {
+                    val chunk = allChunks[committedChunks++]
+                    if (!sameField || !editor.commitStreamChunk(chunk)) uncommitted += chunk
+                }
+                if (uncommitted.isNotEmpty()) {
+                    val leftover = TextJoiner.join(uncommitted)
+                    if (leftover.isNotEmpty()) app.pendingText.add(leftover)
+                } else if (leaving && (result is Finished.Text || result == Finished.Nothing)) {
+                    switchAway()
+                }
+                return@launch
+            }
+
             val result = dictation.await()
             // The second tap of a double tap must not land on the other keyboard.
             keys.leaving.value?.let { delay(it + DOUBLE_TAP - SystemClock.uptimeMillis()) }
@@ -237,6 +295,8 @@ open class VoiceKeyboard : InputMethodService() {
     }
 
     private fun onCancel() {
+        editor.clearStreamDraft()
+        keys.streamDraft.value = ""
         keys.dictation.value?.cancel()
         keys.dictation.value = null
         keys.leaving.value = null
@@ -326,14 +386,23 @@ open class VoiceKeyboard : InputMethodService() {
 
     override fun onDestroy() {
         preserveReview()
+        editor.clearStreamDraft()
+        keys.streamDraft.value = ""
         // The text of a running dictation is kept, wherever the keyboard goes.
         val dictation = keys.dictation.value
         if (dictation != null && watching?.isActive == true) {
             val app = app
+            val alreadyCommitted = if (dictation === streamedDictation) committedChunks else 0
             if (dictation.state.value == State.Recording) dictation.stop()
             DictationService.start(app, recording = false)  // Android soon freezes apps without one
             app.scope.launch(Dispatchers.Main) {
-                (dictation.await() as? Finished.Text)?.let { app.pendingText.add(it.text) }
+                val result = dictation.await()
+                val remaining = if (dictation.streaming) {
+                    TextJoiner.join(dictation.liveText.value.chunks.drop(alreadyCommitted))
+                } else {
+                    (result as? Finished.Text)?.text.orEmpty()
+                }
+                if (remaining.isNotEmpty()) app.pendingText.add(remaining)
                 DictationService.stop()
             }
         }

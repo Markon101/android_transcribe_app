@@ -32,6 +32,7 @@ class Dictations(
             stopAfterSilence = if (settings.stopAfterPause.value) PAUSE_SECONDS else null,
             languageHint = languageHint,
             dictionary = if (settings.reviewWords.value) settings.dictionary.value else "",
+            streamMode = settings.streamMode.value,
         ),
     )
 
