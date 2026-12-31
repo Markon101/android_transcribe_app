@@ -14,3 +14,13 @@ __pycache__/
 .gradle-home/
 app/src/main/jniLibs/
 app/src/main/assets/v79.bin
+
+# Private inputs and artifacts retained from earlier phone builds.
+/config/local.env
+/scripts/local/
+/target/
+/runs/
+*.apk
+*.aab
+*.gguf
+*.p12

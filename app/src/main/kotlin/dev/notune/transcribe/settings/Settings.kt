@@ -16,7 +16,13 @@ class Settings(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     /** One stored value. Reading never blocks and never fails. */
-    inner class Value<T>(private val read: SharedPreferences.() -> T, private val write: SharedPreferences.Editor.(T) -> Unit) {
+    // Non-inner class so Compose's ClassStabilityTransformer always emits $stable,
+    // even when Settings.kt is compiled incrementally without SettingsScreen.kt.
+    class Value<T> internal constructor(
+        private val prefs: SharedPreferences,
+        read: SharedPreferences.() -> T,
+        private val write: SharedPreferences.Editor.(T) -> Unit,
+    ) {
         private val state = MutableStateFlow(prefs.read())
         val flow: StateFlow<T> = state.asStateFlow()
         var value: T
@@ -27,24 +33,27 @@ class Settings(context: Context) {
             }
     }
 
-    private fun switch(key: String, default: Boolean) =
-        Value({ getBoolean(key, default) }, { putBoolean(key, it) })
+    private fun <T> value(read: SharedPreferences.() -> T, write: SharedPreferences.Editor.(T) -> Unit) =
+        Value(prefs, read, write)
 
-    val micSource = Value(
+    private fun switch(key: String, default: Boolean) =
+        value({ getBoolean(key, default) }, { putBoolean(key, it) })
+
+    val micSource = value(
         { MicSource.entries.firstOrNull { it.name == getString("mic_source", null) } ?: MicSource.AUTO },
         { putString("mic_source", it.name) },
     )
-    val micMix = Value(
+    val micMix = value(
         { MicMix.entries.firstOrNull { it.name == getString("mic_mix", null) } ?: MicMix.AVERAGE },
         { putString("mic_mix", it.name) },
     )
-    val micGain = Value({ getInt("mic_gain_db", 0).coerceIn(-12, 12) }, { putInt("mic_gain_db", it) })
+    val micGain = value({ getInt("mic_gain_db", 0).coerceIn(-12, 12) }, { putInt("mic_gain_db", it) })
     val micLowCut = switch("mic_low_cut", false)
     fun micOptions() = MicOptions(micSource.value, micMix.value, micLowCut.value, micGain.value)
 
     val mossRetry = switch("moss_retry_empty", false)
     val reviewWords = switch("review_words", false)
-    val dictionary = Value({ getString("dictionary", null).orEmpty() }, { putString("dictionary", it) })
+    val dictionary = value({ getString("dictionary", null).orEmpty() }, { putString("dictionary", it) })
 
     val recordOnOpen = switch("record_on_open", false)
     val hexagon = switch("astra_hexagon", true)
@@ -58,14 +67,14 @@ class Settings(context: Context) {
     val defaultSkipped = switch("default_skipped", false)
 
     /** A language code, or [LanguageChoice.AUTOMATIC]. */
-    val language = Value({ getString("language", null) ?: LanguageChoice.AUTOMATIC }, { putString("language", it) })
+    val language = value({ getString("language", null) ?: LanguageChoice.AUTOMATIC }, { putString("language", it) })
 
-    val subtitleLines = Value(
+    val subtitleLines = value(
         { getInt("subtitle_lines", 2).coerceIn(SUBTITLE_LINES) },
         { putInt("subtitle_lines", it.coerceIn(SUBTITLE_LINES)) },
     )
 
-    val theme = Value(
+    val theme = value(
         { Theme.entries.firstOrNull { it.name == getString("theme", null) } ?: Theme.SYSTEM },
         { putString("theme", it.name) },
     )

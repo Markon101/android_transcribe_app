@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import java.io.Closeable
 import java.io.IOException
+import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -164,19 +165,32 @@ class DescriptorInput(
     private val sampleRate: Int,
     private val channels: Int,
 ) : AudioInput {
-    override fun open(): AudioInput.Stream = object : AudioInput.Stream {
-        private val source = ParcelFileDescriptor.AutoCloseInputStream(descriptor)
+    override fun open(): AudioInput.Stream =
+        PcmStream(ParcelFileDescriptor.AutoCloseInputStream(descriptor), sampleRate, channels)
+
+    internal class PcmStream(
+        private val source: InputStream,
+        sampleRate: Int,
+        private val channels: Int,
+    ) : AudioInput.Stream {
         private val resampler = Resampler(sampleRate, Microphone.RATE)
         private val bytes = ByteArray(4096 * 2 * channels)
         private var kept = 0
         private val ready = SampleQueue()
 
+        private var ended = false
+
+        private fun enqueue(out: FloatArray) {
+            ready.add(ShortArray(out.size) { (out[it] * 32767f).toInt().coerceIn(-32768, 32767).toShort() }, out.size)
+        }
+
         override fun read(buffer: ShortArray): Boolean {
-            while (ready.size < buffer.size) {
+            while (!ended && ready.size < buffer.size) {
                 val n = source.read(bytes, kept, bytes.size - kept)
                 if (n < 0) {
-                    if (ready.size == 0) return false
-                    ready.add(ShortArray(buffer.size - ready.size), buffer.size - ready.size)
+                    // Drain the filter once, even when the queue ended on a block boundary.
+                    ended = true
+                    enqueue(resampler.flush())
                     break
                 }
                 val total = kept + n
@@ -189,8 +203,12 @@ class DescriptorInput(
                 }
                 kept = total - frames * 2 * channels
                 System.arraycopy(bytes, total - kept, bytes, 0, kept)
-                val out = resampler.process(mono, frames)
-                ready.add(ShortArray(out.size) { (out[it] * 32767f).toInt().coerceIn(-32768, 32767).toShort() }, out.size)
+                enqueue(resampler.process(mono, frames))
+            }
+            if (ready.size == 0) return false
+            if (ready.size < buffer.size) {
+                val padding = buffer.size - ready.size
+                ready.add(ShortArray(padding), padding)
             }
             ready.take(buffer)
             return true

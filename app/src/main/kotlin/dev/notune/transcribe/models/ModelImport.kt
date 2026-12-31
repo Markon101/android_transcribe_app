@@ -6,7 +6,7 @@ import android.provider.OpenableColumns
 import android.util.Log
 import dev.notune.transcribe.engine.Engine
 import java.io.File
-import java.io.FileInputStream
+import java.io.InputStream
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -117,14 +117,14 @@ class ModelImport(
             val free = target.parentFile!!.usableSpace - SPARE_BYTES
             if (size > free) return State.Failed(Problem.NO_SPACE, size - free)
 
-            FileInputStream(it.fileDescriptor).use { input ->
+            it.createInputStream().use { input ->
                 target.outputStream().use { output ->
                     val buffer = ByteArray(1 shl 20)
                     var copied = 0L
                     var shown = -1
                     while (true) {
                         coroutineContext.ensureActive()
-                        val n = input.read(buffer)
+                        val n = if (copied == 0L) readFirstBlock(input, buffer) else input.read(buffer)
                         if (n < 0) break
                         if (copied == 0L && !startsLikeModel(buffer, n)) return State.Failed(Problem.NOT_A_MODEL)
                         try {
@@ -179,6 +179,18 @@ class ModelImport(
 
     companion object {
         private const val SPARE_BYTES = 100L * 1024 * 1024
+
+        /** A document provider may split the four-byte GGUF header across pipe reads. */
+        internal fun readFirstBlock(input: InputStream, buffer: ByteArray): Int {
+            require(buffer.size >= 4)
+            var count = input.read(buffer)
+            while (count in 1..3) {
+                val n = input.read(buffer, count, buffer.size - count)
+                if (n <= 0) break
+                count += n
+            }
+            return count
+        }
 
         /** Browsers save a second download as "name (1).gguf". It is still the same model. */
         internal fun withoutCopyNumber(name: String) = name.replace(Regex("""\s*\(\d+\)(?=\.gguf$)""", RegexOption.IGNORE_CASE), "")
