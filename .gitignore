@@ -11,7 +11,7 @@ local.properties
 *.gguf.part
 __pycache__/
 
-.gradle-home/
+.gradle-home
 app/src/main/jniLibs/
 app/src/main/assets/v79.bin
 

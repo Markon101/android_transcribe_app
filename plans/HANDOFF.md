@@ -1,4 +1,134 @@
-# Astra Voice S25 r5 · 2026-12-25
+# Astra Voice · r5 source review · 2026-12-31
+
+**The installed phone is ahead of GitHub.** PackageManager and AAPT2 showed
+`io.github.markon101.transcribe` version 1.0.2-astra.7 (31). This checkout
+targets 1.0.2-astra.5 (29). Keep r7 installed. The local test APK would be
+a downgrade. No app install, release, microphone capture or model run was
+part of this review. The original r5 build record follows below.
+
+## What changed
+
+The clean r2 checkout at `14e3c6a` fast-forwarded 15 commits to
+[the fork's r5](https://github.com/Markon101/android_transcribe_app/commit/4a5b9be77700bf8a8d0a8bca78f6e0e30993a5e4).
+The app now uses Kotlin, Compose and C++. The old Java callbacks and Rust
+engine were removed in the rewrite. An unverified r2 patch for recognition
+service context, microphone readiness and cancellation is saved locally in
+`build/r2-recognition-cancel.patch`. The r2 build was stopped on switching
+to r5. Do not apply that patch to r5.
+
+The [upstream comparison](https://github.com/notune/android_transcribe_app/compare/ab5aa9f...e0011c4)
+had three commits after the common base. Only one changed app behavior.
+Applied [notune's 3ec04b9](https://github.com/notune/android_transcribe_app/commit/3ec04b93fcf49ae7467dd363fb6c7025fbee3f31)
+and its Android test locally. The v1.0.3 release metadata (`20d673f`) and
+F-Droid badge (`e0011c4`) were left upstream. A selective patch does not
+advance the merge base. Check equivalent patches on the next sync.
+
+| Symptom | Fix and evidence |
+| --- | --- |
+| Home and Subtitles still requested a model after import, or showed one after deletion | MainActivity observes the selected model ID and refreshes setup immediately. Upstream ModelTest covers adding the first model and losing the last. |
+| Opening Settings could crash after an incremental build | Ported Settings.Value and the APK linkage check from the separate local commit `3569cc3`. A nested class receives preferences explicitly. Stored keys and defaults are unchanged. The new checker rejected the original r5 archive with an unresolved `Settings$Value.$stable` in classes14.dex. |
+| Some provider streams rejected valid models | ModelImport uses the descriptor's own stream for offsets and lengths and gathers the full four-byte GGUF header across short reads. Tests cover one-byte reads, truncated and empty inputs. |
+| Recognition from another app could lose the final resampled audio | DescriptorInput drains the filter once before padding the last block. Tests cover a 48 kHz stream ending exactly on a block boundary, repeated EOF, empty input and 16 kHz passthrough. |
+
+The r5 ignore rules now also protect leftover r2 private inputs, runs,
+Cargo output, model files and packages. No sibling checkout was modified.
+
+## Recheck this workspace
+
+The local SDK 37.2 and Gradle 9.9.4 dependencies were copied from the
+existing phone build cache. The native submodule is pinned at `fcdf11ce`.
+The unchanged ARM64 JNI libraries and DSP payload were staged from the
+original private r5 APK after matching its SHA-256 below. Gradle supplies
+the AndroidX graphics library. No native engine was rebuilt. For a fresh
+source build, use the original recipe below with absolute paths. Keep r2's
+existing build/moss-src, build/cpu and build/htp separate from r5's build
+directories to avoid mixing ggml revisions.
+
+```sh
+git status -sb
+git fetch --no-tags upstream main
+git log --oneline --cherry-pick --right-only HEAD...upstream/main
+git submodule status
+sh phone.sh --offline :app:testFdroidDebugUnitTest --rerun :app:assembleFdroidDebugAndroidTest
+sh verify-phone.sh
+sh tools/package-smoke.sh
+git diff --check HEAD
+```
+
+## Verification for this review
+
+- All 58 JVM tests passed, including the three new stream tests. No skips.
+  See `app/build/test-results/testFdroidDebugUnitTest/`.
+- `sh verify-phone.sh` passed. The signing certificate matched installed r7.
+  The APK had no INTERNET permission. The checker accepted 16 DEX files,
+  789 app classes, both v3 plugin exports and 10 aligned ARM64 libraries.
+  The native retry control passed. The 10 libraries and v79.bin matched
+  the original r5 APK byte for byte.
+- Local review build at `app/build/outputs/apk/fdroid/debug/app-fdroid-debug.apk`
+  had SHA-256 `590075fc2c0324ec2c61706214aae30456db2855639897a7193ced4dee7885eb`.
+  Build and verification logs are in `build/review-*.log`. AAPT2 logged
+  resource ID lookup diagnostics during processing. Assembly succeeded.
+- The upstream fix and test match the original commit's stable patch ID
+  `fba5e1c260ae3e311f0fc3bc6633ed828e82d0dc`.
+- The first offline Android test compile lacked the runner, JUnit extension
+  and UI Automator. `sh phone.sh :app:compileFdroidDebugAndroidTestKotlin`
+  fetched the declared dependencies and compiled the tests successfully.
+
+## Follow-up verification and r7 reconciliation
+
+The remote heads still matched `4a5b9be` and `e0011c4` on 2026-12-31.
+Local commit `7220121` preserves upstream authorship. Git's patch comparison
+now lists only the two upstream distribution changes. Commit `1b83ee4`
+contains the remaining fixes. No push or release was made.
+
+The installed APK matched the saved r7 SHA-256
+`4b4a58af1e2aa29c05953782b902e8ce23735b2b57181cf78b24ba9e34917e84`.
+The separate local branch `review/r7-fixes` combines the fixes with the
+r7 streaming source and tests from the research checkout. Streaming
+remains off by default. Its worktree is under `build/review-r7` and uses
+the same SDK and dependency cache. Run builds serially. The branch keeps
+the source even if the ignored build directory is later cleaned.
+
+| Local build | JVM tests | App DEX classes | APK SHA-256 |
+| --- | --- | --- | --- |
+| r5 with fixes on main | 58 passed | 789 | `590075fc2c0324ec2c61706214aae30456db2855639897a7193ced4dee7885eb` |
+| r7 with fixes on review/r7-fixes | 65 passed | 810 | `ad1cd38034c59de83e7d37181a2dc8a752e2d69e27441751f73d410ed88f2ad0` |
+
+Neither suite skipped tests. Both app and instrumentation APKs assembled.
+Both app APKs passed `verify-phone.sh`. The ten libraries and DSP payload
+matched the installed r7 archive byte for byte. The r7 review APK retains
+version code 31 for local verification only. No new version was released.
+
+`sh tools/package-smoke.sh` loads the built app DEX under Termux ART using
+a temporary directory and synthetic data. Both APKs passed Settings field
+linkage and default reads, a bounded Android asset descriptor, first and
+last model selection changes, and 48 kHz stereo descriptor input through
+the last resampled block and repeated EOF. No model was loaded. The
+harness bypasses the activity lifecycle, Android picker and real editor.
+
+## Next device check
+
+ADB listed no devices. Use a separate disposable ARM64 test device with the fdroid debug build and
+no installed models. The instrumentation setup resets test state. Supply
+`/data/local/tmp/whisper-tiny-Q8_0.gguf` and run the single regression
+below from the project root with the authorized test device selected.
+Keep the everyday r7 installation and the separate research checkout intact.
+A second Android user on the same phone shares the installed package version.
+
+```sh
+sh phone.sh --offline :app:connectedFdroidDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=dev.notune.transcribe.ModelTest#startPageNoticesTheFirstModelAndTheLoss
+```
+
+Check Subtitles before and after that transition, Settings on cold start,
+a real document-provider import, and end-of-stream recognition. Installed
+UI behavior and graph placement remain unverified for this build. For r7, also exercise the keyboard in a regular text field and
+a terminal, cancel a draft, and switch fields mid-dictation. Use the
+review branch for those tests. Never distribute the private runtime.
+
+---
+
+# Original r5 build record · 2026-12-25
 
 Update to [r4](HANDOFF-r4.md) from 0eb7783. Package
 `io.github.markon101.transcribe`, version 1.0.2-astra.5 (29), ARM64 fdroid
